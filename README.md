@@ -9,7 +9,7 @@ Windows XP 時代に Delphi 4.0 で作られた常駐モニター（HDD / ネッ
 
 ## ダウンロード
 - **Github** [リリースページ](https://github.com/soramimi6/DiskLED/releases)
-- **Microsoft Store** [紹介ページ](https://apps.microsoft.com/detail/9NL8ZRTVVFJJ)
+- **Microsoft Store** [紹介ページ](https://apps.microsoft.com/detail/9NL8ZRTVVFJJ?cid=githubdoc)
 
 ---
 
@@ -81,7 +81,7 @@ This application rebuilds a resident monitor (HDD / network / CPU / memory) orig
 
 ## Download
 - **GitHub** [Releases page](https://github.com/soramimi6/DiskLED/releases)
-- **Microsoft Store** [Store listing](https://apps.microsoft.com/detail/9NL8ZRTVVFJJ)
+- **Microsoft Store** [Store listing](https://apps.microsoft.com/detail/9NL8ZRTVVFJJ?cid=githubdoc)
 
 ---
 
