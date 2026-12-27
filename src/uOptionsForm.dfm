@@ -32,7 +32,7 @@ object OptionsForm: TOptionsForm
         Left = 16
         Top = 16
         Width = 400
-        Height = 305
+        Height = 335
         BevelOuter = bvNone
         Color = clWhite
         TabOrder = 0
@@ -51,14 +51,14 @@ object OptionsForm: TOptionsForm
         end
         object LblLanguage: TLabel
           Left = 20
-          Top = 150
+          Top = 180
           Width = 52
           Height = 15
           Caption = 'Language'
         end
         object LblLanguageHint: TLabel
           Left = 234
-          Top = 150
+          Top = 180
           Width = 146
           Height = 15
           AutoSize = False
@@ -72,7 +72,7 @@ object OptionsForm: TOptionsForm
         end
         object LblStartupBlocked: TLabel
           Left = 38
-          Top = 106
+          Top = 136
           Width = 344
           Height = 30
           AutoSize = False
@@ -88,7 +88,7 @@ object OptionsForm: TOptionsForm
         end
         object LblSecWindowMode: TLabel
           Left = 20
-          Top = 200
+          Top = 230
           Width = 85
           Height = 17
           Caption = 'Display mode'
@@ -101,11 +101,11 @@ object OptionsForm: TOptionsForm
         end
         object CbLanguage: TComboBox
           Left = 90
-          Top = 146
+          Top = 176
           Width = 136
           Height = 23
           Style = csDropDownList
-          TabOrder = 3
+          TabOrder = 4
           Items.Strings = (
             'Auto'
             #26085#26412#35486
@@ -119,45 +119,53 @@ object OptionsForm: TOptionsForm
           Caption = 'Always on top'
           TabOrder = 0
         end
+        object ChkHideFullScreen: TCheckBox
+          Left = 20
+          Top = 78
+          Width = 360
+          Height = 21
+          Caption = 'Hide during full-screen apps (point near to show)'
+          TabOrder = 1
+        end
         object ChkStartup: TCheckBox
           Left = 20
-          Top = 82
+          Top = 112
           Width = 360
           Height = 21
           Caption = 'Run at Windows startup'
-          TabOrder = 1
+          TabOrder = 2
         end
         object ChkUpdateCheck: TCheckBox
           Left = 20
-          Top = 119
+          Top = 149
           Width = 360
           Height = 21
           Caption = 'Check for a new version at startup'
-          TabOrder = 2
+          TabOrder = 3
         end
         object RbWinOnly: TRadioButton
           Left = 20
-          Top = 226
+          Top = 256
           Width = 360
           Height = 21
           Caption = 'Window Only'
-          TabOrder = 4
+          TabOrder = 5
         end
         object RbWinTrayLed: TRadioButton
           Left = 20
-          Top = 250
+          Top = 280
           Width = 360
           Height = 21
           Caption = 'Window + Tray LED'
-          TabOrder = 5
+          TabOrder = 6
         end
         object RbTrayOnly: TRadioButton
           Left = 20
-          Top = 274
+          Top = 304
           Width = 360
           Height = 21
           Caption = 'Tray LED Only'
-          TabOrder = 6
+          TabOrder = 7
         end
       end
     end

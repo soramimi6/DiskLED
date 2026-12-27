@@ -51,6 +51,10 @@ type
     DriveLetter: Char;
   end;
 
+  { Gadget visibility under "hide during full-screen apps". The window is
+    hidden through the API, so VCL's Visible stays True. }
+  TFullScreenHide = (fhShown, fhFading, fhHidden);
+
   TMainForm = class(TForm)
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -108,6 +112,15 @@ type
     FDpiSettleTicks: Integer;
     FLastTopMostTick: Cardinal;
     FHasTopMostTick: Boolean;
+    FFsState: TFullScreenHide;
+    FFsFull: Boolean;
+    FFsCheckTick: Cardinal;
+    { While shown over a full-screen app: stays up this long after the cursor
+      was last near, or after an explicit request to show the gadget. }
+    FFsHoldTick: Cardinal;
+    FFsHoldMs: Cardinal;
+    FFsFade: TTimer;
+    FFsAlpha: Integer;
     FDashboardHistory: TDashboardHistory;
     FDashboardPeak: TDashboardSample;
     FDashboardLastPushTick: Cardinal;
@@ -135,6 +148,14 @@ type
     procedure ApplyDpiScale;
     procedure PollMonitorDpiChange;
     procedure PollStayOnTop;
+    function InMenuMode: Boolean;
+    procedure PollFullScreen;
+    function CursorNearGadget: Boolean;
+    procedure HideForFullScreen;
+    procedure FadeTick(Sender: TObject);
+    procedure ShowOverFullScreen;
+    procedure RevealFromFullScreen;
+    procedure EndFullScreenState;
     function ResolveScale100: Integer;
     procedure ApplyDpiClientSize;
     procedure ShowDashboard;
@@ -245,6 +266,7 @@ uses
   uOptionsForm,
   uStartup,
   uPackaging,
+  uFullScreen,
   uDpiScale,
   uTrayIconComposer,
   uSingleInstance,
@@ -402,6 +424,10 @@ begin
   ResetDashboardPeak;
   FTimer := TTimer.Create(Self);
   FTimer.OnTimer := TimerTick;
+  FFsFade := TTimer.Create(Self);
+  FFsFade.Enabled := False;
+  FFsFade.Interval := 25;
+  FFsFade.OnTimer := FadeTick;
 
   BuildPopup;
   PopupMenu := FPopup;
@@ -627,6 +653,11 @@ end;
 
 procedure TMainForm.BringWindowForward;
 begin
+  { An explicit request also wins over full-screen hiding; keep it up long
+    enough to move the mouse there. }
+  RevealFromFullScreen;
+  FFsHoldTick := GetTickCount;
+  FFsHoldMs := 5000;
   Show;
   SetForegroundWindow(Handle);
   EnsureNoTaskbarButton;
@@ -946,7 +977,6 @@ const
   ReassertIntervalMs = 2000;
 var
   NowTick: Cardinal;
-  Gti: TGUIThreadInfo;
 begin
   { FormStyle=fsStayOnTop (see ApplySettingsToUi) only asserts WS_EX_TOPMOST
     once, on assignment. Windows can still push this window out of the
@@ -955,7 +985,7 @@ begin
     the top of that band -- cheap compared to the FormStyle path, which
     recreates the HWND. }
   if (FSettings = nil) or (not FSettings.StayOnTop) or FDragging or
-    FClosing or (not HandleAllocated) then
+    FClosing or (not HandleAllocated) or (FFsState <> fhShown) then
     Exit;
   { Options/Dashboard are owned windows that never set FormStyle themselves.
     Re-asserting HWND_TOPMOST on the main form while one of them is open
@@ -970,9 +1000,7 @@ begin
     would raise the gadget above it. GUI_INMENUMODE covers every menu on this
     thread (gadget, tray, dashboard) without tracking open/close ourselves;
     the next tick after it closes re-asserts as usual. }
-  Gti.cbSize := SizeOf(Gti);
-  if GetGUIThreadInfo(GetCurrentThreadId, Gti) and
-    ((Gti.flags and (GUI_INMENUMODE or GUI_POPUPMENUMODE)) <> 0) then
+  if InMenuMode then
     Exit;
   NowTick := GetTickCount;
   if FHasTopMostTick and (NowTick - FLastTopMostTick < ReassertIntervalMs) then
@@ -981,6 +1009,139 @@ begin
   FHasTopMostTick := True;
   SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0,
     SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+end;
+
+function TMainForm.InMenuMode: Boolean;
+var
+  Gti: TGUIThreadInfo;
+begin
+  Gti.cbSize := SizeOf(Gti);
+  Result := GetGUIThreadInfo(GetCurrentThreadId, Gti) and
+    ((Gti.flags and (GUI_INMENUMODE or GUI_POPUPMENUMODE)) <> 0);
+end;
+
+{ Called every frame tick. The full-screen check itself runs about once a
+  second; the cursor is checked every tick so the gadget comes back quickly. }
+procedure TMainForm.PollFullScreen;
+const
+  CheckIntervalMs = 1000;
+  LeaveMs = 1000;
+var
+  NowTick: Cardinal;
+begin
+  if (FSettings = nil) or FClosing or (not HandleAllocated) then
+    Exit;
+  if (not FSettings.HideOnFullScreen) or FSettings.WindowHidden then
+  begin
+    EndFullScreenState;
+    Exit;
+  end;
+  if FDragging or FOptionsOpen or FStartupPromptOpen or InMenuMode then
+    Exit;
+
+  NowTick := GetTickCount;
+  if (NowTick - FFsCheckTick) >= CheckIntervalMs then
+  begin
+    FFsCheckTick := NowTick;
+    if IsFullScreenOnMonitorOf(Handle) then
+    begin
+      if not FFsFull then
+      begin
+        FFsFull := True;
+        FFsHoldMs := 0;
+      end;
+    end
+    else
+      EndFullScreenState;
+  end;
+  if not FFsFull then
+    Exit;
+
+  { Shows as soon as the cursor is near; hides a moment after it leaves. }
+  if CursorNearGadget then
+  begin
+    FFsHoldTick := NowTick;
+    FFsHoldMs := LeaveMs;
+    if FFsState <> fhShown then
+      ShowOverFullScreen;
+  end
+  else if (FFsState = fhShown) and ((NowTick - FFsHoldTick) >= FFsHoldMs) then
+    HideForFullScreen;
+end;
+
+function TMainForm.CursorNearGadget: Boolean;
+const
+  MarginDip = 32;
+var
+  Info: TCursorInfo;
+  R: TRect;
+  Margin: Integer;
+begin
+  { A hidden cursor (games, video players) must not bring the gadget up. }
+  Info.cbSize := SizeOf(Info);
+  if (not GetCursorInfo(Info)) or ((Info.flags and CURSOR_SHOWING) = 0) then
+    Exit(False);
+  R := BoundsRect;
+  Margin := MulDiv(MarginDip, FMonitorDpi, 96);
+  InflateRect(R, Margin, Margin);
+  Result := PtInRect(R, Info.ptScreenPos);
+end;
+
+procedure TMainForm.HideForFullScreen;
+begin
+  HideHoverTip;
+  FFsState := fhFading;
+  FFsAlpha := 255;
+  AlphaBlendValue := 255;
+  AlphaBlend := True;
+  FFsFade.Enabled := True;
+end;
+
+procedure TMainForm.FadeTick(Sender: TObject);
+const
+  FadeStep = 40;
+begin
+  Dec(FFsAlpha, FadeStep);
+  if FFsAlpha > 0 then
+  begin
+    AlphaBlendValue := FFsAlpha;
+    Exit;
+  end;
+  FFsFade.Enabled := False;
+  FFsState := fhHidden;
+  ShowWindow(Handle, SW_HIDE);
+  AlphaBlend := False;
+end;
+
+{ Shows the gadget above the full-screen window without taking focus. }
+procedure TMainForm.ShowOverFullScreen;
+begin
+  RevealFromFullScreen;
+  SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0,
+    SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+end;
+
+procedure TMainForm.RevealFromFullScreen;
+begin
+  if FFsState = fhShown then
+    Exit;
+  FFsFade.Enabled := False;
+  AlphaBlend := False;
+  if FFsState = fhHidden then
+    ShowWindow(Handle, SW_SHOWNOACTIVATE);
+  FFsState := fhShown;
+end;
+
+procedure TMainForm.EndFullScreenState;
+begin
+  if not FFsFull then
+    Exit;
+  FFsFull := False;
+  RevealFromFullScreen;
+  { Drop the topmost band taken while shown over the full-screen app. }
+  if not FSettings.StayOnTop then
+    SetWindowPos(Handle, HWND_NOTOPMOST, 0, 0, 0, 0,
+      SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 
 function TMainForm.ResolveScale100: Integer;
@@ -1151,6 +1312,7 @@ begin
   if (FCollector = nil) or (FPipeline = nil) then
     Exit;
   PollMonitorDpiChange;
+  PollFullScreen;
   PollStayOnTop;
   FCollector.TickPing;
   Snap := FCollector.Collect;
@@ -1609,6 +1771,8 @@ begin
   end;
   FSettings.WindowHidden := AHidden;
   FSettings.TrayLed := ALed;
+  { Before Visible changes: VCL does not know about a full-screen hide. }
+  RevealFromFullScreen;
   Visible := not AHidden;
   PersistSettings;
   SyncViewMenu;
@@ -1683,6 +1847,8 @@ begin
     Exit;
   OldHidden := FSettings.WindowHidden;
   OldScale := FSettings.Scale;
+  { Applying the dialog can recreate or show the window. }
+  RevealFromFullScreen;
   FOptionsOpen := True;
   try
     Applied := TOptionsForm.Execute(Self, FSettings, CurrentDrivePresence);

@@ -13,6 +13,7 @@ type
     FFilePath: string;
     FMode: string;
     FStayOnTop: Boolean;
+    FHideOnFullScreen: Boolean;
     FFps: Integer;
     FWindowX: Integer;
     FWindowY: Integer;
@@ -71,6 +72,9 @@ type
     property FilePath: string read FFilePath;
     property Mode: string read FMode write FMode;
     property StayOnTop: Boolean read FStayOnTop write FStayOnTop;
+    { Hide the gadget while a full-screen app covers its monitor. }
+    property HideOnFullScreen: Boolean read FHideOnFullScreen
+      write FHideOnFullScreen;
     property Fps: Integer read FFps write FFps;
     property WindowX: Integer read FWindowX write FWindowX;
     property WindowY: Integer read FWindowY write FWindowY;
@@ -298,6 +302,7 @@ procedure TAppSettings.ApplyDefaults;
 begin
   FMode := 'original';
   FStayOnTop := True;
+  FHideOnFullScreen := False;
   FFps := 15;
   FWindowX := 100;
   FWindowY := 100;
@@ -434,6 +439,8 @@ begin
   try
     FMode := Ini.ReadString('General', 'Mode', FMode);
     FStayOnTop := Ini.ReadBool('General', 'StayOnTop', FStayOnTop);
+    FHideOnFullScreen := Ini.ReadBool('General', 'HideOnFullScreen',
+      FHideOnFullScreen);
     FFps := Ini.ReadInteger('General', 'Fps', FFps);
     FWindowX := Ini.ReadInteger('General', 'WindowX', FWindowX);
     FWindowY := Ini.ReadInteger('General', 'WindowY', FWindowY);
@@ -531,6 +538,7 @@ begin
   try
     Ini.WriteString('General', 'Mode', FMode);
     Ini.WriteBool('General', 'StayOnTop', FStayOnTop);
+    Ini.WriteBool('General', 'HideOnFullScreen', FHideOnFullScreen);
     Ini.WriteInteger('General', 'Fps', FFps);
     Ini.WriteInteger('General', 'WindowX', FWindowX);
     Ini.WriteInteger('General', 'WindowY', FWindowY);

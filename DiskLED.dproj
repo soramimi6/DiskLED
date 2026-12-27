@@ -152,6 +152,7 @@
         <DCCReference Include="src\uPackaging.pas"/>
         <DCCReference Include="src\uUpdateCheck.pas"/>
         <DCCReference Include="src\uHoverTip.pas"/>
+        <DCCReference Include="src\uFullScreen.pas"/>
         <DCCReference Include="src\uOptionsForm.pas">
             <Form>OptionsForm</Form>
         </DCCReference>
