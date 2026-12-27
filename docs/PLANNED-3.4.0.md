@@ -7,18 +7,18 @@
 | 1 | 全画面アプリ使用中はガジェットを非表示にし、マウス接近で再表示する | 未着手 | 高（判定 API は実機確認済み。ゲーム・動画・複数モニターは未確認） | 中（判定の除外条件と実機確認が中心） | 2〜3日 |
 | 2 | ガジェットウィンドウの不透明度の指定（100%〜10%、10% 刻み） | 未着手 | 高 | 低 | 0.5日 |
 | 3 | 見張り番（CPU・メモリの急増、ネットワークの接続・切断、ディスクの空き容量不足を Windows の通知で知らせる） | 未着手 | 高（通知・急増検知・接続状態の取得は実機確認済み。切断の検知と常時監視の負荷は未確認） | 中（常時監視の負荷と通知条件の調整が中心） | 3〜5日 |
-| 4 | 縦型スキン「積層ミキサー」の追加 | 未着手 | 高（既存の定義形式で作れる見込み。試作は未実施） | 低（画像と定義の作成。本体改修なし） | 1日 |
-| 5 | 縦型スキン「シグナルタワー」の追加 | 未着手 | 中（レンズの発光と透過の見え方は未確認） | 中（画像の作り込みが中心） | 2〜3日 |
-| 6 | PDH の型・API 宣言を共通ユニットにまとめる（収集ユニット 6 本の重複解消） | 未着手 | 高 | 低（宣言の移動のみ。動作は変えない） | 0.5日 |
-| 7 | CPU 使用率のフレームごとの取得を軽くする（PDH を毎フレーム集めない） | 未着手 | 高 | 低〜中（値の見え方をタスクマネージャーと照合し直す） | 0.5〜1日 |
+| 4 | PDH の型・API 宣言を共通ユニットにまとめる（収集ユニット 6 本の重複解消） | 未着手 | 高 | 低（宣言の移動のみ。動作は変えない） | 0.5日 |
+| 5 | CPU 使用率のフレームごとの取得を軽くする（PDH を毎フレーム集めない） | 未着手 | 高 | 低〜中（値の見え方をタスクマネージャーと照合し直す） | 0.5〜1日 |
+| 6 | 縦型スキン「積層ミキサー」の追加 | 未着手 | 高（既存の定義形式で作れる見込み。試作は未実施） | 低（画像と定義の作成。本体改修なし） | 1日 |
+| 7 | 縦型スキン「シグナルタワー」の追加 | 未着手 | 中（レンズの発光と透過の見え方は未確認） | 中（画像の作り込みが中心） | 2〜3日 |
 
 **優先順位の理由:**
 - **1**: 利用者に直接効く新機能で、本版の最優先。
 - **2**: 利用者に直接効く小さな表示オプション。
 - **3**: 利用者に直接効く新機能。範囲が広いため 1・2 の後。
-- **4・5**: 画面の左右に置くためのスキンが無いので足す。本体の機能と独立して作れる。4 の方が簡単なため先。
-- **6**: 動作を変えない整理で、以降の収集ユニットの修正の土台になる。
-- **7**: 値の算出を変えるため、6 の後に単独で照合する。
+- **4**: 動作を変えない整理で、以降の収集ユニットの修正の土台になる。
+- **5**: 値の算出を変えるため、4 の後に単独で照合する。
+- **6・7**: 画面の左右に置くためのスキンの追加。本体の機能と独立して作れるため後に回す。6 の方が簡単なため先。
 
 ## 1. 全画面アプリ使用中の非表示とマウス接近での再表示
 
@@ -138,7 +138,40 @@
 - 全画面中の通知の扱い（Windows が抑止する場合がある）と、トレイ LED のみ表示・ドライブ別 LED 表示でも通知が出ること。
 - Store 版でも通知が出ること。
 
-## 4. 縦型スキン「積層ミキサー」
+## 4. PDH の型・API 宣言を共通ユニットにまとめる
+
+### 現状（実ソース確認済み）
+
+- `TPdhFmtCounterValue` 型と `PdhOpenQueryW`／`PdhAddEnglishCounterW`／`PdhCollectQueryData`／`PdhGetFormattedCounterValue` などの外部関数宣言が、収集ユニットごとに同じ内容で書かれている: [uCpuCollector.pas:110](../src/metrics/uCpuCollector.pas#L110)、[uDiskCollector.pas:107](../src/metrics/uDiskCollector.pas#L107)、[uGpuCollector.pas:94](../src/metrics/uGpuCollector.pas#L94)、[uDriveCollector.pas:62](../src/metrics/uDriveCollector.pas#L62)、[uMemCollector.pas:97](../src/metrics/uMemCollector.pas#L97)、[uProcessCollector.pas:220](../src/metrics/uProcessCollector.pas#L220)。
+- 定数 `PDH_FMT_NOCAP100` も 2 か所で定義している（[uCpuCollector.pas:82](../src/metrics/uCpuCollector.pas#L82)、[uProcessCollector.pas:167](../src/metrics/uProcessCollector.pas#L167)）。
+
+### 方針
+
+- 新規 `src/metrics/uPdhApi.pas` に、型・定数・外部関数宣言をまとめ、各収集ユニットは `uses` で参照する。`DiskLED.dpr`／`DiskLED.dproj` に追加する。
+- 各ユニット固有の型（`uMemCollector` の `TPdhRawCounter` など）も、PDH の API 型であれば共通ユニットへ移す。
+
+### 実機で見ること
+
+- ダッシュボードの全カード・プロセスページ・ドライブ別トレイ LED の値が変更前と同じであること（動作は変えない）。
+
+## 5. CPU 使用率のフレームごとの取得を軽くする
+
+### 現状（実ソース確認済み）
+
+- メーター用の CPU 使用率は、毎フレーム PDH `\Processor Information(_Total)\% Processor Utility` を集めて読んでいる（[uCpuCollector.pas:329](../src/metrics/uCpuCollector.pas#L329)）。インスタンスは `_Total` だけだが、PDH はオブジェクト全体（コアごとの全インスタンス）を計算するため、コア数が多いほど 1 回の処理が重くなる。UI スレッドのタイマーで動く。
+- 1 秒ごとの数値用には別のクエリで同じカウンタを集めており（[uCpuCollector.pas:389](../src/metrics/uCpuCollector.pas#L389)）、稼働時間（`GetSystemTimes`）も 1 秒ごとに取っている（[uCpuCollector.pas:371](../src/metrics/uCpuCollector.pas#L371)）。
+- プロセスページの収集も同じオブジェクトを別に集めている（[uProcessCollector.pas:185](../src/metrics/uProcessCollector.pas#L185)）。
+
+### 方針
+
+- フレームごとの値は `GetSystemTimes` の稼働率に戻し、1 秒ごとのクエリで求めた「`% Processor Utility` ÷ 稼働率」の比を掛けてタスクマネージャーの基準に合わせる。PDH を集めるのは 1 秒に 1 回だけにする。
+
+### 実機で見ること
+
+- CPU メーターと数値が、同じ時刻のタスクマネージャーとおおむね一致すること（3.3.0 の照合と同じ手順）。
+- 高い fps 設定でもガジェットの描画が引っかからないこと。
+
+## 6. 縦型スキン「積層ミキサー」
 
 ### 決定事項
 
@@ -169,7 +202,7 @@
 - コンパクトとフルの切り替えで、ウィンドウが画面外にはみ出さないこと。
 - インストーラー・zip・MSIX に新しいフォルダが含まれること。
 
-## 5. 縦型スキン「シグナルタワー」
+## 7. 縦型スキン「シグナルタワー」
 
 ### 決定事項
 
@@ -186,42 +219,9 @@
 ### 方針
 
 - 透過部分との境目はぼかさない絵にし、発光はレンズの内側で表現する。
-- 画像素材は画像生成 AI（Gemini など）で作る。Claude が詳細なプロンプトを作り、それを画像生成 AI に入力する。生成するのは大きな素材（筐体、レンズ、質感）までとし、縮小、切り抜き、点灯段階ごとのコマ作り、座標合わせは `tools/` のスクリプトで行う。掲載画像の扱いは項目 4 と同じ。消灯と点灯のレンズは同じ形の素材から作る。
+- 画像素材は画像生成 AI（Gemini など）で作る。Claude が詳細なプロンプトを作り、それを画像生成 AI に入力する。生成するのは大きな素材（筐体、レンズ、質感）までとし、縮小、切り抜き、点灯段階ごとのコマ作り、座標合わせは `tools/` のスクリプトで行う。掲載画像の扱いは項目 6 と同じ。消灯と点灯のレンズは同じ形の素材から作る。
 
 ### 実機で見ること
 
 - 明暗の異なる壁紙で、輪郭のギザギザと色の残りが目立たないこと。
 - 負荷の変化が明るさで見分けられること。Ping の 4 段階が白レンズで見分けられること。
-
-## 6. PDH の型・API 宣言を共通ユニットにまとめる
-
-### 現状（実ソース確認済み）
-
-- `TPdhFmtCounterValue` 型と `PdhOpenQueryW`／`PdhAddEnglishCounterW`／`PdhCollectQueryData`／`PdhGetFormattedCounterValue` などの外部関数宣言が、収集ユニットごとに同じ内容で書かれている: [uCpuCollector.pas:110](../src/metrics/uCpuCollector.pas#L110)、[uDiskCollector.pas:107](../src/metrics/uDiskCollector.pas#L107)、[uGpuCollector.pas:94](../src/metrics/uGpuCollector.pas#L94)、[uDriveCollector.pas:62](../src/metrics/uDriveCollector.pas#L62)、[uMemCollector.pas:97](../src/metrics/uMemCollector.pas#L97)、[uProcessCollector.pas:220](../src/metrics/uProcessCollector.pas#L220)。
-- 定数 `PDH_FMT_NOCAP100` も 2 か所で定義している（[uCpuCollector.pas:82](../src/metrics/uCpuCollector.pas#L82)、[uProcessCollector.pas:167](../src/metrics/uProcessCollector.pas#L167)）。
-
-### 方針
-
-- 新規 `src/metrics/uPdhApi.pas` に、型・定数・外部関数宣言をまとめ、各収集ユニットは `uses` で参照する。`DiskLED.dpr`／`DiskLED.dproj` に追加する。
-- 各ユニット固有の型（`uMemCollector` の `TPdhRawCounter` など）も、PDH の API 型であれば共通ユニットへ移す。
-
-### 実機で見ること
-
-- ダッシュボードの全カード・プロセスページ・ドライブ別トレイ LED の値が変更前と同じであること（動作は変えない）。
-
-## 7. CPU 使用率のフレームごとの取得を軽くする
-
-### 現状（実ソース確認済み）
-
-- メーター用の CPU 使用率は、毎フレーム PDH `\Processor Information(_Total)\% Processor Utility` を集めて読んでいる（[uCpuCollector.pas:329](../src/metrics/uCpuCollector.pas#L329)）。インスタンスは `_Total` だけだが、PDH はオブジェクト全体（コアごとの全インスタンス）を計算するため、コア数が多いほど 1 回の処理が重くなる。UI スレッドのタイマーで動く。
-- 1 秒ごとの数値用には別のクエリで同じカウンタを集めており（[uCpuCollector.pas:389](../src/metrics/uCpuCollector.pas#L389)）、稼働時間（`GetSystemTimes`）も 1 秒ごとに取っている（[uCpuCollector.pas:371](../src/metrics/uCpuCollector.pas#L371)）。
-- プロセスページの収集も同じオブジェクトを別に集めている（[uProcessCollector.pas:185](../src/metrics/uProcessCollector.pas#L185)）。
-
-### 方針
-
-- フレームごとの値は `GetSystemTimes` の稼働率に戻し、1 秒ごとのクエリで求めた「`% Processor Utility` ÷ 稼働率」の比を掛けてタスクマネージャーの基準に合わせる。PDH を集めるのは 1 秒に 1 回だけにする。
-
-### 実機で見ること
-
-- CPU メーターと数値が、同じ時刻のタスクマネージャーとおおむね一致すること（3.3.0 の照合と同じ手順）。
-- 高い fps 設定でもガジェットの描画が引っかからないこと。
