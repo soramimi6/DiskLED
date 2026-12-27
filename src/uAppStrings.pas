@@ -96,6 +96,8 @@ begin
   AddStr('opt.group.ping', 'Ping', 'Ping');
   AddStr('opt.group.thresholds', 'Ping 判定しきい値', 'Ping level thresholds');
   AddStr('opt.stay_on_top', '常に手前に表示', 'Always on top');
+  AddStr('opt.hide_on_full_screen', '全画面アプリの使用中は隠す（マウスを近づけると表示）',
+    'Hide during full-screen apps (point near to show)');
   AddStr('opt.startup', 'スタートアップに登録', 'Run at Windows startup');
   AddStr('opt.startup_blocked',
     'Windows の「スタートアップ アプリ」設定で有効にしてください。',

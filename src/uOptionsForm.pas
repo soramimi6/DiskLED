@@ -26,6 +26,7 @@ type
     CardWindow: TPanel;
     LblSecWindow: TLabel;
     ChkStayOnTop: TCheckBox;
+    ChkHideFullScreen: TCheckBox;
     ChkStartup: TCheckBox;
     ChkUpdateCheck: TCheckBox;
     LblStartupBlocked: TLabel;
@@ -320,6 +321,7 @@ begin
   LblLanguage.Caption := S('opt.language');
   LblLanguageHint.Caption := S('opt.language_restart_hint');
   ChkStayOnTop.Caption := S('opt.stay_on_top');
+  ChkHideFullScreen.Caption := S('opt.hide_on_full_screen');
   ChkStartup.Caption := S('opt.startup');
   ChkUpdateCheck.Caption := S('opt.update_check');
   LblStartupBlocked.Caption := S('opt.startup_blocked');
@@ -434,6 +436,7 @@ begin
   if FSettings = nil then
     Exit;
   ChkStayOnTop.Checked := FSettings.StayOnTop;
+  ChkHideFullScreen.Checked := FSettings.HideOnFullScreen;
 
   if SameText(FSettings.Language, 'ja') then
     CbLanguage.ItemIndex := 1
@@ -640,6 +643,7 @@ begin
   end;
 
   FSettings.StayOnTop := ChkStayOnTop.Checked;
+  FSettings.HideOnFullScreen := ChkHideFullScreen.Checked;
   case CbLanguage.ItemIndex of
     1:
       FSettings.Language := 'ja';

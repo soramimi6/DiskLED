@@ -37,6 +37,7 @@ uses
   uPackaging in 'src\uPackaging.pas',
   uUpdateCheck in 'src\uUpdateCheck.pas',
   uHoverTip in 'src\uHoverTip.pas',
+  uFullScreen in 'src\uFullScreen.pas',
   uOptionsForm in 'src\uOptionsForm.pas' {OptionsForm},
   uDashboardTheme in 'src\dashboard\uDashboardTheme.pas',
   uThemedHudForm in 'src\uThemedHudForm.pas',
