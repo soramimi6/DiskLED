@@ -115,9 +115,9 @@ type
     FFsState: TFullScreenHide;
     FFsFull: Boolean;
     FFsCheckTick: Cardinal;
-    { While shown over a full-screen app: stays up at least this long after
-      the cursor was last near. }
-    FFsNearTick: Cardinal;
+    { While shown over a full-screen app: stays up this long after the cursor
+      was last near, or after an explicit request to show the gadget. }
+    FFsHoldTick: Cardinal;
     FFsHoldMs: Cardinal;
     FFsFade: TTimer;
     FFsAlpha: Integer;
@@ -656,7 +656,7 @@ begin
   { An explicit request also wins over full-screen hiding; keep it up long
     enough to move the mouse there. }
   RevealFromFullScreen;
-  FFsNearTick := GetTickCount;
+  FFsHoldTick := GetTickCount;
   FFsHoldMs := 5000;
   Show;
   SetForegroundWindow(Handle);
@@ -1048,8 +1048,6 @@ begin
       if not FFsFull then
       begin
         FFsFull := True;
-        { No grace period: hide as soon as full screen starts. }
-        FFsNearTick := NowTick;
         FFsHoldMs := 0;
       end;
     end
@@ -1059,14 +1057,15 @@ begin
   if not FFsFull then
     Exit;
 
+  { Shows as soon as the cursor is near; hides a moment after it leaves. }
   if CursorNearGadget then
   begin
-    FFsNearTick := NowTick;
+    FFsHoldTick := NowTick;
     FFsHoldMs := LeaveMs;
     if FFsState <> fhShown then
       ShowOverFullScreen;
   end
-  else if (FFsState = fhShown) and ((NowTick - FFsNearTick) >= FFsHoldMs) then
+  else if (FFsState = fhShown) and ((NowTick - FFsHoldTick) >= FFsHoldMs) then
     HideForFullScreen;
 end;
 

@@ -78,13 +78,16 @@ begin
       begin
         Covers := (R.Left <= AMonRect.Left) and (R.Top <= AMonRect.Top) and
           (R.Right >= AMonRect.Right) and (R.Bottom >= AMonRect.Bottom);
-        { Topmost windows that do not cover (taskbar, pop-ups) float over a
-          full-screen window, so they do not decide. }
-        if Covers or ((ExStyle and WS_EX_TOPMOST) = 0) then
+        Style := GetWindowLong(W, GWL_STYLE);
+        { A window that does not cover decides only if it is an ordinary one.
+          Topmost windows (taskbar) and frameless pop-ups (tooltips, menus,
+          browser bubbles) float over a full-screen window. }
+        if Covers or (((ExStyle and WS_EX_TOPMOST) = 0) and
+          (((Style and WS_CAPTION) = WS_CAPTION) or
+          ((Style and WS_THICKFRAME) <> 0))) then
         begin
           { A maximized window with a title bar also covers the monitor when
             the taskbar auto-hides; that is not full screen. }
-          Style := GetWindowLong(W, GWL_STYLE);
           Exit(Covers and not (IsZoomed(W) and
             ((Style and WS_CAPTION) = WS_CAPTION)));
         end;
