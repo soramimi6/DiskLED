@@ -4,7 +4,7 @@
 
 | # | 機能 | 対応状況 | 実現可能性 | 難易度 | 工数目安 |
 |---|---|---|---|---|---|
-| 1 | 全画面アプリ使用中はガジェットを非表示にし、マウス接近で再表示する | 未着手 | 高（判定 API は実機確認済み。ゲーム・動画・複数モニターは未確認） | 中（判定の除外条件と実機確認が中心） | 2〜3日 |
+| 1 | 全画面アプリ使用中はガジェットを非表示にし、マウス接近で再表示する | 完了 | 高（実装済み） | 中（判定の除外条件と実機確認が中心） | 2〜3日 |
 | 2 | ガジェットウィンドウの不透明度の指定（100%〜10%、10% 刻み） | 未着手 | 高 | 低 | 0.5日 |
 | 3 | 見張り番（CPU・メモリの急増、ネットワークの接続・切断、ディスクの空き容量不足を Windows の通知で知らせる） | 未着手 | 高（通知・急増検知・接続状態の取得は実機確認済み。切断の検知と常時監視の負荷は未確認） | 中（常時監視の負荷と通知条件の調整が中心） | 3〜5日 |
 | 4 | PDH の型・API 宣言を共通ユニットにまとめる（収集ユニット 6 本の重複解消） | 未着手 | 高 | 低（宣言の移動のみ。動作は変えない） | 0.5日 |
@@ -22,47 +22,17 @@
 
 ## 1. 全画面アプリ使用中の非表示とマウス接近での再表示
 
-### 決定事項
+### 仕様
 
-- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする。
-- 隠し方は非表示のみ（半透明で残す設定は持たない）。
-- 対象はガジェットがあるモニターの全画面だけ。別のモニターの全画面では隠さない。
+- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする（[uOptionsForm.dfm:122](../src/uOptionsForm.dfm#L122)）。設定キーは `[General] HideOnFullScreen`（[uSettings.pas:442](../src/uSettings.pas#L442)）。
+- 対象はガジェットがあるモニターの全画面だけ。約 1 秒ごとに判定する（[uMainForm.pas:1025](../src/uMainForm.pas#L1025)）。
+- 判定は Z 順で最初の対象ウィンドウがモニター全体を覆うかで行う。覆わないウィンドウは、最前面でなくタイトルバーか大きさ変更の枠を持つものだけを判定に使う（[uFullScreen.pas:59](../src/uFullScreen.pas#L59)）。排他的フルスクリーンとプレゼンテーションモードは `SHQueryUserNotificationState` で補う（[uFullScreen.pas:100](../src/uFullScreen.pas#L100)）。
+- 全画面になると短いフェードの後に非表示にする。カーソルがガジェットの周囲 32 DIP に入るとフォーカスを奪わずに最前面で表示し、離れて 1 秒で再び隠す。カーソルが非表示の間は表示しない（[uMainForm.pas:1072](../src/uMainForm.pas#L1072)）。
+- ドラッグ中、メニュー表示中、オプション画面を開いている間は隠さない。トレイアイコンのダブルクリックや二重起動で呼んだ場合は 5 秒間表示する（[uMainForm.pas:654](../src/uMainForm.pas#L654)）。
 
-### 現状（実ソース確認済み）
+### 実機で未確認
 
-- 全画面の検知は無い。
-- 最前面は `FormStyle = fsStayOnTop`（[uMainForm.pas:638](../src/uMainForm.pas#L638)）に加え、`PollStayOnTop` が 2 秒ごとに `HWND_TOPMOST` を再設定する（[uMainForm.pas:944-984](../src/uMainForm.pas#L944)）。
-- 周期処理は `TimerTick`（[uMainForm.pas:1141](../src/uMainForm.pas#L1141)）で、間隔は fps 設定（[uMainForm.pas:647](../src/uMainForm.pas#L647)）。
-- 「常に手前に表示」の設定と UI は [uSettings.pas:436](../src/uSettings.pas#L436)・[uOptionsForm.dfm:114](../src/uOptionsForm.dfm#L114)。同じカードに並べる。
-
-### 検証結果（実機・モニター 1 台・テスト用ウィンドウ）
-
-- 枠なし全画面ウィンドウは、ウィンドウ矩形がモニター矩形（`rcMonitor`）を覆うかで判定できる。`SHQueryUserNotificationState` も `QUNS_BUSY`(2) を返す（通常時は 5）。
-- 最大化ウィンドウは矩形がモニターを覆わず、誤判定しない（タスクバーを表示している状態）。
-- レイヤードウィンドウは不透明度 0 でマウスが下へ抜ける。
-
-### 方針
-
-**判定**（新規ユニット、約 1 秒ごと）
-- ガジェットのモニター上のウィンドウを Z 順に辿り、最初の対象ウィンドウがモニター全体を覆えば全画面とする。前面ウィンドウだけを見ると、別モニターを操作した時に判定が外れる。
-- 除外: 自プロセス、非表示・最小化・cloaked、`WS_EX_TRANSPARENT`／`WS_EX_TOOLWINDOW`、デスクトップ（`Progman`／`WorkerW`）、モニターを覆わない最前面ウィンドウ、タイトルバー付きの最大化ウィンドウ。
-- `QUNS_RUNNING_D3D_FULL_SCREEN`／`QUNS_PRESENTATION_MODE` は補助に使う。モニターを区別しないので、前面ウィンドウがガジェットのモニターにある場合に限る。
-
-**非表示と再表示**
-- 短いフェードの後、ウィンドウを非表示にする。`WindowHidden`（トレイのみ表示の設定）は変えず、保存もしない。
-- 非表示中は `TimerTick` で `GetCursorPos` を読み、ガジェット矩形の周囲（32 DIP 程度、実機で調整）に入ったらフォーカスを奪わずに表示して最前面にする。離れて約 1 秒で再び隠す。
-- カーソルが非表示の間（`GetCursorInfo`）は再表示しない。
-- 非表示中はホバーチップも消し、`PollStayOnTop` を止める。
-- ドラッグ中、右クリックメニュー表示中、オプション画面を開いている間は隠さない。
-
-### 実機で見ること
-
-- ゲーム（枠なし・排他的フルスクリーン）、ブラウザの動画全画面（F11・プレーヤーの全画面）、VOD アプリ、PowerPoint のスライドショー。
-- 全画面中にフォーカスが奪われない、ゲームが最小化されないこと。
-- 複数モニターで、ガジェットのモニターの全画面だけに反応すること。
-- タスクバーを自動的に隠す設定で、最大化ウィンドウを全画面と判定しないこと。
-- 管理者権限で動くアプリの全画面でも、判定と接近検知が働くこと。
-- 排他的フルスクリーンでは、接近してもガジェットが重ならない可能性がある（OS の制約）。その際にゲーム画面が乱れないこと。
+- ゲーム（枠なし・排他的フルスクリーン）、複数モニター、タスクバーを自動的に隠す設定、管理者権限で動くアプリの全画面。
 
 ## 2. ガジェットウィンドウの不透明度の指定
 
@@ -73,16 +43,16 @@
 
 ### 現状（実ソース確認済み）
 
-- ウィンドウは透過色（`TransparentColor`、[uMainForm.pas:1024-1026](../src/uMainForm.pas#L1024)）を使っており、`AlphaBlend` は未使用。
-- オプション「表示」タブの表示倍率カード `CardDisplayScale`（[uOptionsForm.dfm:302](../src/uOptionsForm.dfm#L302)）の下に置く。
-- 表示系の設定キーは `[General]`（[uSettings.pas:441](../src/uSettings.pas#L441) の `Scale`）。
+- ウィンドウは透過色（`TransparentColor`、[uMainForm.pas:1186-1187](../src/uMainForm.pas#L1186)）を使っている。`AlphaBlend` は全画面中の非表示のフェードだけで使う（[uMainForm.pas:1090](../src/uMainForm.pas#L1090)）。
+- オプション「表示」タブの表示倍率カード `CardDisplayScale`（[uOptionsForm.dfm:310](../src/uOptionsForm.dfm#L310)）の下に置く。
+- 表示系の設定キーは `[General]`（[uSettings.pas:448](../src/uSettings.pas#L448) の `Scale`）。
 
 ### 方針
 
 - 設定キー `[General] Opacity`（既定 100）。読み込み時に 10〜100 に丸める。
 - ラベルは「不透明度」（100% が通常表示）。文字列は `uAppStrings.pas` に JA/EN で足す。
-- `ApplySettingsToUi`（[uMainForm.pas:636](../src/uMainForm.pas#L636)）で `AlphaBlend`／`AlphaBlendValue` を設定する。100% のときは `AlphaBlend` を使わない。
-- 項目1 のフェードは、この不透明度を起点にする。接近で再表示するときもこの値に戻す。
+- `ApplySettingsToUi`（[uMainForm.pas:667](../src/uMainForm.pas#L667)）で `AlphaBlend`／`AlphaBlendValue` を設定する。100% のときは `AlphaBlend` を使わない。
+- 全画面中の非表示のフェードは、この不透明度を起点にする。フェード後と再表示の `AlphaBlend := False` も、この値に戻す処理に置き換える。
 
 ### 実機で見ること
 
@@ -110,7 +80,7 @@
 
 ### 現状（実ソース確認済み）
 
-- 通知は更新のお知らせで使っている `TTrayIcon.ShowBalloonHint`（[uMainForm.pas:1830-1844](../src/uMainForm.pas#L1830)）を流用できる。表示中のトレイアイコンを選ぶ必要がある。クリック処理 `TrayBalloonClick` は更新ページ固定（[uMainForm.pas:1865](../src/uMainForm.pas#L1865)）なので、通知の種類で分ける。
+- 通知は更新のお知らせで使っている `TTrayIcon.ShowBalloonHint`（[uMainForm.pas:1991](../src/uMainForm.pas#L1991)）を流用できる。表示中のトレイアイコンを選ぶ必要がある。クリック処理 `TrayBalloonClick` は更新ページ固定（[uMainForm.pas:2031](../src/uMainForm.pas#L2031)）なので、通知の種類で分ける。
 - `TProcessCollector` はプロセスページ表示中だけ動き（[uProcessCollector.pas:669](../src/metrics/uProcessCollector.pas#L669) `SetActive`）、ダッシュボードが所有する。常時監視には、MainForm 側が持つ監視用の収集が要る。
 - ネットワーク接続状態の監視は無い。
 
@@ -214,7 +184,7 @@
 ### 現状（実ソース確認済み）
 
 - レンズの明るさは、`Cpu`・`Mem`・`DiskIoMeter`・`NetIoMeter` のコマ画像で表せる。`Ping` は 4 コマ（応答の段階）。数値表示は `Cpu`・`Mem`・`Swap` のみ、グラフは `[GraphFull]`（`assets/LAYOUT.md`）。
-- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1025-1026](../src/uMainForm.pas#L1025)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
+- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1186-1187](../src/uMainForm.pas#L1186)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
 
 ### 方針
 
