@@ -24,7 +24,10 @@ uses
   uMeterRenderer,
   uDashboardForm,
   uWindowPlacement,
-  uUpdateCheck;
+  uUpdateCheck,
+  System.Generics.Collections,
+  uWatchRules,
+  uWatchdog;
 
 const
   CMaxDriveTraySlots = 16;
@@ -76,6 +79,13 @@ type
     FHistory: THistoryBuffer;
     FTimer: TTimer;
     FSettings: TAppSettings;
+    FWatchdog: TWatchdog;
+    FWatchOptions: TWatchOptions;
+    { Newest first; kept in memory only. }
+    FWatchLog: TList<TWatchEvent>;
+    { What a click on the balloon shown last does. }
+    FBalloonIsWatch: Boolean;
+    FBalloonWatchKind: TWatchKind;
     FTraySlots: array[0..CTraySlotCount - 1] of TTraySlot;
     FDriveOffIcon: TIcon;
     FDriveOnIcon: TIcon;
@@ -158,6 +168,9 @@ type
     procedure EndFullScreenState;
     function OpacityAlpha: Integer;
     procedure ApplyOpacity;
+    procedure UpdateWatchdog;
+    procedure WatchNotified(const AEvent: TWatchEvent);
+    function ShowBalloon(const ATitle, AText: string): Boolean;
     function ResolveScale100: Integer;
     procedure ApplyDpiClientSize;
     procedure ShowDashboard;
@@ -675,6 +688,7 @@ begin
   { FormStyle change recreates the HWND — re-assert no taskbar button. }
   EnsureNoTaskbarButton;
   ApplyOpacity;
+  UpdateWatchdog;
 
   if FSettings.Fps < 1 then
     FSettings.Fps := 15;
@@ -758,6 +772,10 @@ procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   FClosing := True;
   Inc(FUpdateGen);
+  FreeAndNil(FWatchdog);
+  if FDashboardForm <> nil then
+    FDashboardForm.SetWatchLog(nil);
+  FreeAndNil(FWatchLog);
   if FUpdateDelay <> nil then
     FUpdateDelay.Enabled := False;
   if FHoverDelay <> nil then
@@ -1189,6 +1207,7 @@ begin
       FCollector, FSettings);
   if FSettings <> nil then
     FSettings.DashboardOpen := True;
+  FDashboardForm.SetWatchLog(FWatchLog);
   FDashboardForm.Show;
 end;
 
@@ -2005,7 +2024,7 @@ begin
   SyncUpdateMenu;
 end;
 
-function TMainForm.ShowUpdateBalloon(const AVersion: string): Boolean;
+function TMainForm.ShowBalloon(const ATitle, AText: string): Boolean;
 var
   I, Slot: Integer;
 begin
@@ -2021,11 +2040,57 @@ begin
     end;
   if Slot < 0 then
     Exit;
-  FTraySlots[Slot].Icon.BalloonTitle := S('tray.update_title');
-  FTraySlots[Slot].Icon.BalloonHint := Format(S('tray.update'), [AVersion]);
+  FTraySlots[Slot].Icon.BalloonTitle := ATitle;
+  FTraySlots[Slot].Icon.BalloonHint := AText;
   FTraySlots[Slot].Icon.BalloonFlags := bfInfo;
   FTraySlots[Slot].Icon.ShowBalloonHint;
   Result := True;
+end;
+
+function TMainForm.ShowUpdateBalloon(const AVersion: string): Boolean;
+begin
+  Result := ShowBalloon(S('tray.update_title'), Format(S('tray.update'), [AVersion]));
+  if Result then
+    FBalloonIsWatch := False;
+end;
+
+{ Starts, restarts or stops the watchdog when its settings changed; a running
+  one is left alone so its durations and repeat suppression survive. }
+procedure TMainForm.UpdateWatchdog;
+var
+  O: TWatchOptions;
+begin
+  O := Default(TWatchOptions);
+  O.Activity := FSettings.WatchEnabled;
+  O.CpuThresholdPct := CWatchCpuPct[FSettings.WatchCpuLevel];
+  O.DiskSpace := FSettings.DiskSpaceWatch;
+  O.DiskPct := FSettings.DiskSpacePct;
+  if (FWatchdog <> nil) and (O.Activity = FWatchOptions.Activity) and
+    (O.CpuThresholdPct = FWatchOptions.CpuThresholdPct) and
+    (O.DiskSpace = FWatchOptions.DiskSpace) and (O.DiskPct = FWatchOptions.DiskPct) then
+    Exit;
+  FreeAndNil(FWatchdog);
+  FWatchOptions := O;
+  if O.Activity or O.DiskSpace then
+    FWatchdog := TWatchdog.Create(O, WatchNotified);
+end;
+
+procedure TMainForm.WatchNotified(const AEvent: TWatchEvent);
+begin
+  if FClosing then
+    Exit;
+  if FWatchLog = nil then
+    FWatchLog := TList<TWatchEvent>.Create;
+  FWatchLog.Insert(0, AEvent);
+  while FWatchLog.Count > CWatchLogMax do
+    FWatchLog.Delete(FWatchLog.Count - 1);
+  if ShowBalloon(S('watch.title'), WatchEventText(AEvent)) then
+  begin
+    FBalloonIsWatch := True;
+    FBalloonWatchKind := AEvent.Kind;
+  end;
+  if FDashboardForm <> nil then
+    FDashboardForm.SetWatchLog(FWatchLog);
 end;
 
 procedure TMainForm.OpenUpdatePage;
@@ -2047,7 +2112,13 @@ end;
 
 procedure TMainForm.TrayBalloonClick(Sender: TObject);
 begin
-  OpenUpdatePage;
+  if not FBalloonIsWatch then
+    OpenUpdatePage
+  else if FBalloonWatchKind in [wkCpu, wkMem] then
+  begin
+    ShowDashboard;
+    FDashboardForm.ShowProcessPage;
+  end;
 end;
 
 procedure TMainForm.miExitClick(Sender: TObject);

@@ -89,6 +89,15 @@ type
     RbScale200: TRadioButton;
     CardPing: TPanel;
     LblSecPing: TLabel;
+    TsNotify: TTabSheet;
+    CardWatch: TPanel;
+    LblSecWatch: TLabel;
+    ChkWatch: TCheckBox;
+    LblWatchCpu: TLabel;
+    CbWatchCpu: TComboBox;
+    ChkDiskSpace: TCheckBox;
+    LblDiskPct: TLabel;
+    CbDiskPct: TComboBox;
     ChkPingEnabled: TCheckBox;
     ChkAutoGw: TCheckBox;
     LblHost: TLabel;
@@ -146,6 +155,7 @@ implementation
 {$R *.dfm}
 
 uses
+  uWatchRules,
   System.SysUtils,
   Winapi.Windows,
   Winapi.CommCtrl,
@@ -352,6 +362,15 @@ begin
   ChkLedDisk.Caption := S('opt.tray_led_info_disk');
   ChkLedNet.Caption := S('opt.tray_led_info_net');
   LblSecPing.Caption := S('opt.group.ping');
+  TsNotify.Caption := S('opt.tab.notify');
+  LblSecWatch.Caption := S('opt.group.watch');
+  ChkWatch.Caption := S('opt.watch_enable');
+  LblWatchCpu.Caption := S('opt.watch_cpu');
+  CbWatchCpu.Items[0] := Format(S('opt.watch_low'), [CWatchCpuPct[0]]);
+  CbWatchCpu.Items[1] := Format(S('opt.watch_medium'), [CWatchCpuPct[1]]);
+  CbWatchCpu.Items[2] := Format(S('opt.watch_high'), [CWatchCpuPct[2]]);
+  ChkDiskSpace.Caption := S('opt.watch_disk');
+  LblDiskPct.Caption := S('opt.watch_disk_pct');
   ChkPingEnabled.Caption := S('opt.ping_enabled');
   ChkAutoGw.Caption := S('opt.ping_auto_gw');
   LblHost.Caption := S('opt.ping_host');
@@ -553,6 +572,11 @@ begin
   RbScaleAuto.Checked := not (RbScale100.Checked or RbScale150.Checked or RbScale200.Checked);
   { Items run 100%, 90%, ... 10%. }
   CbOpacity.ItemIndex := (100 - FSettings.Opacity) div 10;
+  ChkWatch.Checked := FSettings.WatchEnabled;
+  CbWatchCpu.ItemIndex := FSettings.WatchCpuLevel;
+  ChkDiskSpace.Checked := FSettings.DiskSpaceWatch;
+  { Items run 5%, 10%, 15%, 20%. }
+  CbDiskPct.ItemIndex := FSettings.DiskSpacePct div 5 - 1;
   RebuildDriveList(FSettings.TrayLedDrives);
   ChkPingEnabled.Checked := FSettings.PingEnabled;
   ChkAutoGw.Checked := FSettings.PingAutoGateway;
@@ -650,6 +674,12 @@ begin
   FSettings.StayOnTop := ChkStayOnTop.Checked;
   if CbOpacity.ItemIndex >= 0 then
     FSettings.Opacity := 100 - CbOpacity.ItemIndex * 10;
+  FSettings.WatchEnabled := ChkWatch.Checked;
+  if CbWatchCpu.ItemIndex >= 0 then
+    FSettings.WatchCpuLevel := CbWatchCpu.ItemIndex;
+  FSettings.DiskSpaceWatch := ChkDiskSpace.Checked;
+  if CbDiskPct.ItemIndex >= 0 then
+    FSettings.DiskSpacePct := (CbDiskPct.ItemIndex + 1) * 5;
   FSettings.HideOnFullScreen := ChkHideFullScreen.Checked;
   case CbLanguage.ItemIndex of
     1:

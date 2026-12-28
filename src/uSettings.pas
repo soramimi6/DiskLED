@@ -20,6 +20,10 @@ type
     FStartup: Boolean;
     FScale: Integer;
     FOpacity: Integer;
+    FWatchEnabled: Boolean;
+    FWatchCpuLevel: Integer;
+    FDiskSpaceWatch: Boolean;
+    FDiskSpacePct: Integer;
     FLanguage: string;
     FLastRunVersion: string;
     FStartupPromptDisabled: Boolean;
@@ -85,6 +89,13 @@ type
     property Scale: Integer read FScale write FScale;
     { Gadget window opacity in percent, 10..100 in steps of 10. }
     property Opacity: Integer read FOpacity write FOpacity;
+    { Watchdog notices for CPU, memory and network. }
+    property WatchEnabled: Boolean read FWatchEnabled write FWatchEnabled;
+    { CPU threshold level: 0 low, 1 medium, 2 high. }
+    property WatchCpuLevel: Integer read FWatchCpuLevel write FWatchCpuLevel;
+    { Low disk space notice, and its free-space threshold (5/10/15/20 %). }
+    property DiskSpaceWatch: Boolean read FDiskSpaceWatch write FDiskSpaceWatch;
+    property DiskSpacePct: Integer read FDiskSpacePct write FDiskSpacePct;
     { UI language preference: 'auto' (follow OS), 'ja', or 'en'. Applied only
       at startup (see uAppStrings.InitAppLanguage); a change needs a restart. }
     property Language: string read FLanguage write FLanguage;
@@ -312,6 +323,10 @@ begin
   FStartup := False;
   FScale := 0;
   FOpacity := 100;
+  FWatchEnabled := False;
+  FWatchCpuLevel := 1;
+  FDiskSpaceWatch := False;
+  FDiskSpacePct := 10;
   FLanguage := 'auto';
   FLastRunVersion := '';
   FStartupPromptDisabled := False;
@@ -384,6 +399,11 @@ begin
   else if FOpacity > 100 then
     FOpacity := 100;
   FOpacity := ((FOpacity + 5) div 10) * 10;
+  if (FWatchCpuLevel < 0) or (FWatchCpuLevel > 2) then
+    FWatchCpuLevel := 1;
+  if not ((FDiskSpacePct = 5) or (FDiskSpacePct = 10) or (FDiskSpacePct = 15) or
+    (FDiskSpacePct = 20)) then
+    FDiskSpacePct := 10;
   FLanguage := NormalizeLang(FLanguage);
   FTrayLedType := NormalizeTrayLedType(FTrayLedType);
   FTrayLedTypeNet := NormalizeTrayLedType(FTrayLedTypeNet);
@@ -456,6 +476,10 @@ begin
     FStartup := Ini.ReadBool('General', 'Startup', FStartup);
     FScale := Ini.ReadInteger('General', 'Scale', FScale);
     FOpacity := Ini.ReadInteger('General', 'Opacity', FOpacity);
+    FWatchEnabled := Ini.ReadBool('Watch', 'Enabled', FWatchEnabled);
+    FWatchCpuLevel := Ini.ReadInteger('Watch', 'CpuLevel', FWatchCpuLevel);
+    FDiskSpaceWatch := Ini.ReadBool('Watch', 'DiskSpace', FDiskSpaceWatch);
+    FDiskSpacePct := Ini.ReadInteger('Watch', 'DiskSpacePct', FDiskSpacePct);
     FLanguage := Ini.ReadString('General', 'Language', FLanguage);
     FLastRunVersion := Trim(Ini.ReadString('General', 'LastRunVersion', FLastRunVersion));
     FStartupPromptDisabled := Ini.ReadBool('General', 'StartupPromptDisabled',
@@ -555,6 +579,10 @@ begin
     Ini.WriteBool('General', 'Startup', FStartup);
     Ini.WriteInteger('General', 'Scale', FScale);
     Ini.WriteInteger('General', 'Opacity', FOpacity);
+    Ini.WriteBool('Watch', 'Enabled', FWatchEnabled);
+    Ini.WriteInteger('Watch', 'CpuLevel', FWatchCpuLevel);
+    Ini.WriteBool('Watch', 'DiskSpace', FDiskSpaceWatch);
+    Ini.WriteInteger('Watch', 'DiskSpacePct', FDiskSpacePct);
     Ini.WriteString('General', 'Language', FLanguage);
     Ini.WriteString('General', 'LastRunVersion', FLastRunVersion);
     Ini.WriteBool('General', 'StartupPromptDisabled', FStartupPromptDisabled);

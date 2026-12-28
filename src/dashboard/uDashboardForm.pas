@@ -8,6 +8,7 @@ uses
   System.SysUtils,
   System.Classes,
   System.Types,
+  System.Math,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
@@ -23,6 +24,8 @@ uses
   uMetricsTypes,
   uDpiScale,
   uProcessCollector,
+  System.Generics.Collections,
+  uWatchRules,
   uRouteCollector,
   uRoutePainter,
   uHoverTip,
@@ -80,6 +83,10 @@ type
     FProcRects: array[TProcessResource] of TArray<TRect>;
     FProcTips: array[TProcessResource] of TArray<string>;
     FProcessPaintWndProc: TWndMethod;
+    { Notice log owned by the main form (nil until the first notice), and the
+      strip it occupies at the bottom of the process page. }
+    FWatchLog: TList<TWatchEvent>;
+    FWatchRect: TRect;
     { Native tracked tooltip shared with the gadget window's look (uHoverTip).
       FProcHoverKey = Ord(resource) * CProcessTopMax + row, -1 when none. }
     FProcTip: THoverTip;
@@ -121,6 +128,7 @@ type
     procedure SetPage(APage: TDashboardPage; AForce: Boolean = False);
     procedure ApplyPageVisibility;
     procedure ProcessPaint(Sender: TObject);
+    procedure DrawWatchLog(const APal: THudPalette; const AMet: THudMetrics);
     procedure RoutePaint(Sender: TObject);
     procedure PingMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
@@ -166,6 +174,8 @@ type
     { Settings may have changed elsewhere (Options): bring the collectors and
       the page controls in line with them. }
     procedure SettingsChanged;
+    procedure SetWatchLog(ALog: TList<TWatchEvent>);
+    procedure ShowProcessPage;
   end;
 
 implementation
@@ -175,7 +185,8 @@ implementation
 uses
   Winapi.MultiMon,
   uAppStrings,
-  uWindowPlacement;
+  uWindowPlacement,
+  uWatchdog;
 
 const
   { Process page refresh choices in seconds (uSettings normalizes to these). }
@@ -186,6 +197,9 @@ const
   CRouteTipBase = 1000000;
   { Hover key of the route page's "Look up AS" switch in the tab row. }
   CAsSwitchTipKey = 2000000;
+  { Hover key of the notice log strip, and the entries it shows itself. }
+  CWatchTipKey = 3000000;
+  CWatchLinesShown = 3;
   { Entries per process column at the default size and below. }
   CProcessTopShown = 5;
 
@@ -1467,6 +1481,49 @@ begin
     FProcTip.UpdateText(ProcTipText(FProcHoverKey));
 end;
 
+{ "14:05  text" of one notice. }
+function WatchLine(const AEvent: TWatchEvent): string;
+begin
+  Result := FormatDateTime('hh:nn', AEvent.Time) + '  ' + WatchEventText(AEvent);
+end;
+
+procedure TDashboardForm.DrawWatchLog(const APal: THudPalette;
+  const AMet: THudMetrics);
+var
+  C: TCanvas;
+  i, Y: Integer;
+begin
+  C := FProcessPaint.Canvas;
+  DrawCardHeader(C, FWatchRect, S('dash.watch_log'), IntToStr(FWatchLog.Count),
+    APal.Cpu, APal, AMet);
+  C.Font.Name := 'Segoe UI';
+  C.Font.Style := [];
+  C.Font.Size := AMet.HeadingSize;
+  C.Font.Color := APal.TextPrimary;
+  C.Brush.Style := bsClear;
+  Y := FWatchRect.Top + Dip(AMet, 32);
+  for i := 0 to Min(FWatchLog.Count, CWatchLinesShown) - 1 do
+  begin
+    C.TextOut(FWatchRect.Left + AMet.CardPad, Y,
+      Ellipsize(C, WatchLine(FWatchLog[i]), FWatchRect.Width - AMet.CardPad * 2));
+    Inc(Y, Dip(AMet, 18));
+  end;
+end;
+
+procedure TDashboardForm.SetWatchLog(ALog: TList<TWatchEvent>);
+begin
+  FWatchLog := ALog;
+  if FProcessPaint <> nil then
+    FProcessPaint.Invalidate;
+end;
+
+procedure TDashboardForm.ShowProcessPage;
+begin
+  SetPage(dpProcess);
+  if FTabPaint <> nil then
+    FTabPaint.Invalidate;
+end;
+
 procedure TDashboardForm.ProcessPaint(Sender: TObject);
 var
   Pal: THudPalette;
@@ -1479,6 +1536,7 @@ var
   Threads: Integer;
   E: TProcessTopEntry;
   SecRect: TRect;
+  Bottom: Integer;
 begin
   Pal := HudPalette;
   Met := CurrentMetrics;
@@ -1494,15 +1552,28 @@ begin
   if Threads < 1 then
     Threads := 1;
 
+  { The notice log takes a strip at the bottom once there is something in it. }
+  FWatchRect := Rect(0, 0, 0, 0);
+  if (FWatchLog <> nil) and (FWatchLog.Count > 0) then
+  begin
+    FWatchRect := Rect(0, FProcessPaint.ClientHeight -
+      Dip(Met, 40 + 18 * Min(FWatchLog.Count, CWatchLinesShown)),
+      FProcessPaint.ClientWidth, FProcessPaint.ClientHeight);
+    DrawWatchLog(Pal, Met);
+    Bottom := FWatchRect.Top - Met.CardGap;
+  end
+  else
+    Bottom := FProcessPaint.ClientHeight;
+
   { Three tall columns side by side: CPU | Memory | I/O. }
   ColW := (FProcessPaint.ClientWidth - Met.CardGap * 2) div 3;
   X := 0;
   for Res := Low(TProcessResource) to High(TProcessResource) do
   begin
     if Res = High(TProcessResource) then
-      SecRect := Rect(X, 0, FProcessPaint.ClientWidth, FProcessPaint.ClientHeight)
+      SecRect := Rect(X, 0, FProcessPaint.ClientWidth, Bottom)
     else
-      SecRect := Rect(X, 0, X + ColW, FProcessPaint.ClientHeight);
+      SecRect := Rect(X, 0, X + ColW, Bottom);
     Inc(X, ColW + Met.CardGap);
     { Five entries by default, more as the window grows taller. Only the
       shown ones are formatted (and get an icon). }
@@ -1572,6 +1643,14 @@ begin
     Exit;
   if AKey = CAsSwitchTipKey then
     Exit(S('dash.route_as_tip'));
+  if AKey = CWatchTipKey then
+  begin
+    { Hovering the strip lists every kept notice. }
+    if FWatchLog <> nil then
+      for i := 0 to FWatchLog.Count - 1 do
+        Result := Result + WatchLine(FWatchLog[i]) + sLineBreak;
+    Exit(TrimRight(Result));
+  end;
   if AKey >= CRouteTipBase then
   begin
     i := AKey - CRouteTipBase;
@@ -1596,6 +1675,8 @@ begin
     for i := 0 to High(FProcRects[Res]) do
       if PtInRect(FProcRects[Res][i], Point(X, Y)) then
         Key := Ord(Res) * CProcessTopMax + i;
+  if PtInRect(FWatchRect, Point(X, Y)) then
+    Key := CWatchTipKey;
   if Key < 0 then
   begin
     HideProcTip;
