@@ -19,6 +19,7 @@ type
     FWindowY: Integer;
     FStartup: Boolean;
     FScale: Integer;
+    FOpacity: Integer;
     FLanguage: string;
     FLastRunVersion: string;
     FStartupPromptDisabled: Boolean;
@@ -82,6 +83,8 @@ type
     { Gadget display scale, integer percent. 0 = automatic (from monitor DPI);
       100/150/200 = user-pinned fixed scale. Dashboard is unaffected. }
     property Scale: Integer read FScale write FScale;
+    { Gadget window opacity in percent, 10..100 in steps of 10. }
+    property Opacity: Integer read FOpacity write FOpacity;
     { UI language preference: 'auto' (follow OS), 'ja', or 'en'. Applied only
       at startup (see uAppStrings.InitAppLanguage); a change needs a restart. }
     property Language: string read FLanguage write FLanguage;
@@ -308,6 +311,7 @@ begin
   FWindowY := 100;
   FStartup := False;
   FScale := 0;
+  FOpacity := 100;
   FLanguage := 'auto';
   FLastRunVersion := '';
   FStartupPromptDisabled := False;
@@ -375,6 +379,11 @@ begin
     FFps := 15;
   if not ((FScale = 0) or (FScale = 100) or (FScale = 150) or (FScale = 200)) then
     FScale := 0;
+  if FOpacity < 10 then
+    FOpacity := 10
+  else if FOpacity > 100 then
+    FOpacity := 100;
+  FOpacity := ((FOpacity + 5) div 10) * 10;
   FLanguage := NormalizeLang(FLanguage);
   FTrayLedType := NormalizeTrayLedType(FTrayLedType);
   FTrayLedTypeNet := NormalizeTrayLedType(FTrayLedTypeNet);
@@ -446,6 +455,7 @@ begin
     FWindowY := Ini.ReadInteger('General', 'WindowY', FWindowY);
     FStartup := Ini.ReadBool('General', 'Startup', FStartup);
     FScale := Ini.ReadInteger('General', 'Scale', FScale);
+    FOpacity := Ini.ReadInteger('General', 'Opacity', FOpacity);
     FLanguage := Ini.ReadString('General', 'Language', FLanguage);
     FLastRunVersion := Trim(Ini.ReadString('General', 'LastRunVersion', FLastRunVersion));
     FStartupPromptDisabled := Ini.ReadBool('General', 'StartupPromptDisabled',
@@ -544,6 +554,7 @@ begin
     Ini.WriteInteger('General', 'WindowY', FWindowY);
     Ini.WriteBool('General', 'Startup', FStartup);
     Ini.WriteInteger('General', 'Scale', FScale);
+    Ini.WriteInteger('General', 'Opacity', FOpacity);
     Ini.WriteString('General', 'Language', FLanguage);
     Ini.WriteString('General', 'LastRunVersion', FLastRunVersion);
     Ini.WriteBool('General', 'StartupPromptDisabled', FStartupPromptDisabled);

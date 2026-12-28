@@ -82,6 +82,8 @@ type
     CardDisplayScale: TPanel;
     LblSecDisplayScale: TLabel;
     RbScaleAuto: TRadioButton;
+    LblOpacity: TLabel;
+    CbOpacity: TComboBox;
     RbScale100: TRadioButton;
     RbScale150: TRadioButton;
     RbScale200: TRadioButton;
@@ -346,6 +348,7 @@ begin
   RbTrayOnly.Caption := S('menu.tray_only');
   LblSecDisplayScale.Caption := S('menu.scale');
   RbScaleAuto.Caption := S('menu.scale_auto');
+  LblOpacity.Caption := S('opt.opacity');
   ChkLedDisk.Caption := S('opt.tray_led_info_disk');
   ChkLedNet.Caption := S('opt.tray_led_info_net');
   LblSecPing.Caption := S('opt.group.ping');
@@ -548,6 +551,8 @@ begin
   RbScale150.Checked := FSettings.Scale = 150;
   RbScale200.Checked := FSettings.Scale = 200;
   RbScaleAuto.Checked := not (RbScale100.Checked or RbScale150.Checked or RbScale200.Checked);
+  { Items run 100%, 90%, ... 10%. }
+  CbOpacity.ItemIndex := (100 - FSettings.Opacity) div 10;
   RebuildDriveList(FSettings.TrayLedDrives);
   ChkPingEnabled.Checked := FSettings.PingEnabled;
   ChkAutoGw.Checked := FSettings.PingAutoGateway;
@@ -643,6 +648,8 @@ begin
   end;
 
   FSettings.StayOnTop := ChkStayOnTop.Checked;
+  if CbOpacity.ItemIndex >= 0 then
+    FSettings.Opacity := 100 - CbOpacity.ItemIndex * 10;
   FSettings.HideOnFullScreen := ChkHideFullScreen.Checked;
   case CbLanguage.ItemIndex of
     1:

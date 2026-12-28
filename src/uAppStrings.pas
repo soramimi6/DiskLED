@@ -61,6 +61,7 @@ begin
   AddStr('menu.tray_only', 'トレイ LED のみ', 'Tray LED Only');
   AddStr('menu.scale', '表示倍率', 'Display Scale');
   AddStr('menu.scale_auto', '自動', 'Auto');
+  AddStr('opt.opacity', '不透明度', 'Opacity');
   AddStr('menu.exit', '終了', 'Exit');
   AddStr('menu.options', 'オプション', 'Options');
   AddStr('menu.reset_position', '位置をリセット', 'Reset Position');
