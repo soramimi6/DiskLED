@@ -156,6 +156,8 @@ type
     procedure ShowOverFullScreen;
     procedure RevealFromFullScreen;
     procedure EndFullScreenState;
+    function OpacityAlpha: Integer;
+    procedure ApplyOpacity;
     function ResolveScale100: Integer;
     procedure ApplyDpiClientSize;
     procedure ShowDashboard;
@@ -672,6 +674,7 @@ begin
     FormStyle := fsNormal;
   { FormStyle change recreates the HWND — re-assert no taskbar button. }
   EnsureNoTaskbarButton;
+  ApplyOpacity;
 
   if FSettings.Fps < 1 then
     FSettings.Fps := 15;
@@ -1091,8 +1094,8 @@ procedure TMainForm.HideForFullScreen;
 begin
   HideHoverTip;
   FFsState := fhFading;
-  FFsAlpha := 255;
-  AlphaBlendValue := 255;
+  FFsAlpha := OpacityAlpha;
+  AlphaBlendValue := FFsAlpha;
   AlphaBlend := True;
   FFsFade.Enabled := True;
 end;
@@ -1110,7 +1113,7 @@ begin
   FFsFade.Enabled := False;
   FFsState := fhHidden;
   ShowWindow(Handle, SW_HIDE);
-  AlphaBlend := False;
+  ApplyOpacity;
 end;
 
 { Shows the gadget above the full-screen window without taking focus. }
@@ -1126,7 +1129,7 @@ begin
   if FFsState = fhShown then
     Exit;
   FFsFade.Enabled := False;
-  AlphaBlend := False;
+  ApplyOpacity;
   if FFsState = fhHidden then
     ShowWindow(Handle, SW_SHOWNOACTIVATE);
   FFsState := fhShown;
@@ -1142,6 +1145,20 @@ begin
   if not FSettings.StayOnTop then
     SetWindowPos(Handle, HWND_NOTOPMOST, 0, 0, 0, 0,
       SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+end;
+
+function TMainForm.OpacityAlpha: Integer;
+begin
+  Result := 255;
+  if FSettings <> nil then
+    Result := MulDiv(255, FSettings.Opacity, 100);
+end;
+
+{ At 100% alpha blending stays off, leaving the window as before. }
+procedure TMainForm.ApplyOpacity;
+begin
+  AlphaBlendValue := OpacityAlpha;
+  AlphaBlend := OpacityAlpha < 255;
 end;
 
 function TMainForm.ResolveScale100: Integer;

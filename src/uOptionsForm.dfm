@@ -311,7 +311,7 @@ object OptionsForm: TOptionsForm
         Left = 16
         Top = 268
         Width = 400
-        Height = 96
+        Height = 132
         BevelOuter = bvNone
         Color = clWhite
         TabOrder = 2
@@ -361,6 +361,32 @@ object OptionsForm: TOptionsForm
           Height = 21
           Caption = '200%'
           TabOrder = 3
+        end
+        object LblOpacity: TLabel
+          Left = 20
+          Top = 94
+          Width = 41
+          Height = 15
+          Caption = 'Opacity'
+        end
+        object CbOpacity: TComboBox
+          Left = 110
+          Top = 90
+          Width = 80
+          Height = 23
+          Style = csDropDownList
+          TabOrder = 4
+          Items.Strings = (
+            '100%'
+            '90%'
+            '80%'
+            '70%'
+            '60%'
+            '50%'
+            '40%'
+            '30%'
+            '20%'
+            '10%')
         end
       end
     end
