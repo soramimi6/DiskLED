@@ -5,7 +5,7 @@
 | # | 機能 | 対応状況 | 実現可能性 | 難易度 | 工数目安 |
 |---|---|---|---|---|---|
 | 1 | 全画面アプリ使用中はガジェットを非表示にし、マウス接近で再表示する | 完了 | 高（実装済み） | 中（判定の除外条件と実機確認が中心） | 2〜3日 |
-| 2 | ガジェットウィンドウの不透明度の指定（100%〜10%、10% 刻み） | 未着手 | 高 | 低 | 0.5日 |
+| 2 | ガジェットウィンドウの不透明度の指定（100%〜10%、10% 刻み） | 完了 | 高（実装済み） | 低 | 0.5日 |
 | 3 | 見張り番（CPU・メモリの急増、ネットワークの接続・切断、ディスクの空き容量不足を Windows の通知で知らせる） | 未着手 | 高（通知・急増検知・接続状態の取得は実機確認済み。切断の検知と常時監視の負荷は未確認） | 中（常時監視の負荷と通知条件の調整が中心） | 3〜5日 |
 | 4 | PDH の型・API 宣言を共通ユニットにまとめる（収集ユニット 6 本の重複解消） | 未着手 | 高 | 低（宣言の移動のみ。動作は変えない） | 0.5日 |
 | 5 | CPU 使用率のフレームごとの取得を軽くする（PDH を毎フレーム集めない） | 未着手 | 高 | 低〜中（値の見え方をタスクマネージャーと照合し直す） | 0.5〜1日 |
@@ -24,11 +24,11 @@
 
 ### 仕様
 
-- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする（[uOptionsForm.dfm:122](../src/uOptionsForm.dfm#L122)）。設定キーは `[General] HideOnFullScreen`（[uSettings.pas:442](../src/uSettings.pas#L442)）。
-- 対象はガジェットがあるモニターの全画面だけ。約 1 秒ごとに判定する（[uMainForm.pas:1025](../src/uMainForm.pas#L1025)）。
+- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする（[uOptionsForm.dfm:122](../src/uOptionsForm.dfm#L122)）。設定キーは `[General] HideOnFullScreen`（[uSettings.pas:451](../src/uSettings.pas#L451)）。
+- 対象はガジェットがあるモニターの全画面だけ。約 1 秒ごとに判定する（[uMainForm.pas:1028](../src/uMainForm.pas#L1028)）。
 - 判定は Z 順で最初の対象ウィンドウがモニター全体を覆うかで行う。覆わないウィンドウは、最前面でなくタイトルバーか大きさ変更の枠を持つものだけを判定に使う（[uFullScreen.pas:59](../src/uFullScreen.pas#L59)）。排他的フルスクリーンとプレゼンテーションモードは `SHQueryUserNotificationState` で補う（[uFullScreen.pas:100](../src/uFullScreen.pas#L100)）。
-- 全画面になると短いフェードの後に非表示にする。カーソルがガジェットの周囲 32 DIP に入るとフォーカスを奪わずに最前面で表示し、離れて 1 秒で再び隠す。カーソルが非表示の間は表示しない（[uMainForm.pas:1072](../src/uMainForm.pas#L1072)）。
-- ドラッグ中、メニュー表示中、オプション画面を開いている間は隠さない。トレイアイコンのダブルクリックや二重起動で呼んだ場合は 5 秒間表示する（[uMainForm.pas:654](../src/uMainForm.pas#L654)）。
+- 全画面になると短いフェードの後に非表示にする。カーソルがガジェットの周囲 32 DIP に入るとフォーカスを奪わずに最前面で表示し、離れて 1 秒で再び隠す。カーソルが非表示の間は表示しない（[uMainForm.pas:1075](../src/uMainForm.pas#L1075)）。
+- ドラッグ中、メニュー表示中、オプション画面を開いている間は隠さない。トレイアイコンのダブルクリックや二重起動で呼んだ場合は 5 秒間表示する（[uMainForm.pas:656](../src/uMainForm.pas#L656)）。
 
 ### 実機で未確認
 
@@ -36,30 +36,12 @@
 
 ## 2. ガジェットウィンドウの不透明度の指定
 
-### 決定事項
+### 仕様
 
-- 既定は 100%（現行と同じ見た目）。100%〜10% を 10% 刻みで、プルダウンから選ぶ。
-- 対象はガジェットウィンドウだけ。トレイアイコンは変えない。ダッシュボード・オプション画面・結果窓・ホバーチップも対象外。
-
-### 現状（実ソース確認済み）
-
-- ウィンドウは透過色（`TransparentColor`、[uMainForm.pas:1186-1187](../src/uMainForm.pas#L1186)）を使っている。`AlphaBlend` は全画面中の非表示のフェードだけで使う（[uMainForm.pas:1090](../src/uMainForm.pas#L1090)）。
-- オプション「表示」タブの表示倍率カード `CardDisplayScale`（[uOptionsForm.dfm:310](../src/uOptionsForm.dfm#L310)）の下に置く。
-- 表示系の設定キーは `[General]`（[uSettings.pas:448](../src/uSettings.pas#L448) の `Scale`）。
-
-### 方針
-
-- 設定キー `[General] Opacity`（既定 100）。読み込み時に 10〜100 に丸める。
-- ラベルは「不透明度」（100% が通常表示）。文字列は `uAppStrings.pas` に JA/EN で足す。
-- `ApplySettingsToUi`（[uMainForm.pas:667](../src/uMainForm.pas#L667)）で `AlphaBlend`／`AlphaBlendValue` を設定する。100% のときは `AlphaBlend` を使わない。
-- 全画面中の非表示のフェードは、この不透明度を起点にする。フェード後と再表示の `AlphaBlend := False` も、この値に戻す処理に置き換える。
-
-### 実機で見ること
-
-- 全ガジェットスキンで、透過色で抜いた部分が保たれたまま全体が薄くなること。
-- 10% でもドラッグ・右クリックができること。
-- 「常に手前に表示」の切替・表示モード切替の後も値が保たれること。
-- オプション画面の「表示」タブが 125／150／200% DPI で収まること。
+- 既定は 100%。オプション画面の「表示」タブ、表示倍率カードの「不透明度」プルダウンで 100%〜10% を 10% 刻みで選ぶ（[uOptionsForm.dfm:372](../src/uOptionsForm.dfm#L372)）。
+- 対象はガジェットウィンドウだけ。トレイアイコン、ダッシュボード、オプション画面、結果窓、ホバーチップは変えない。
+- 設定キーは `[General] Opacity`（[uSettings.pas:458](../src/uSettings.pas#L458)）。読み込み時に 10〜100 の 10 刻みに丸める。
+- 100% のときは `AlphaBlend` を使わない（[uMainForm.pas:1158](../src/uMainForm.pas#L1158)）。全画面中の非表示と再表示もこの不透明度で行う。
 
 ## 3. 見張り番（状況の通知）
 
@@ -80,7 +62,7 @@
 
 ### 現状（実ソース確認済み）
 
-- 通知は更新のお知らせで使っている `TTrayIcon.ShowBalloonHint`（[uMainForm.pas:1991](../src/uMainForm.pas#L1991)）を流用できる。表示中のトレイアイコンを選ぶ必要がある。クリック処理 `TrayBalloonClick` は更新ページ固定（[uMainForm.pas:2031](../src/uMainForm.pas#L2031)）なので、通知の種類で分ける。
+- 通知は更新のお知らせで使っている `TTrayIcon.ShowBalloonHint`（[uMainForm.pas:2027](../src/uMainForm.pas#L2027)）を流用できる。表示中のトレイアイコンを選ぶ必要がある。クリック処理 `TrayBalloonClick` は更新ページ固定（[uMainForm.pas:2048](../src/uMainForm.pas#L2048)）なので、通知の種類で分ける。
 - `TProcessCollector` はプロセスページ表示中だけ動き（[uProcessCollector.pas:669](../src/metrics/uProcessCollector.pas#L669) `SetActive`）、ダッシュボードが所有する。常時監視には、MainForm 側が持つ監視用の収集が要る。
 - ネットワーク接続状態の監視は無い。
 
@@ -184,7 +166,7 @@
 ### 現状（実ソース確認済み）
 
 - レンズの明るさは、`Cpu`・`Mem`・`DiskIoMeter`・`NetIoMeter` のコマ画像で表せる。`Ping` は 4 コマ（応答の段階）。数値表示は `Cpu`・`Mem`・`Swap` のみ、グラフは `[GraphFull]`（`assets/LAYOUT.md`）。
-- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1186-1187](../src/uMainForm.pas#L1186)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
+- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1203-1204](../src/uMainForm.pas#L1203)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
 
 ### 方針
 
