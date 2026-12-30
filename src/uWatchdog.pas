@@ -29,6 +29,7 @@ type
     FWake: TEvent;
     procedure CheckDrives(ARules: TDiskRules);
     procedure Deliver(const AEvent: TWatchEvent);
+    procedure WatchLoop;
   protected
     procedure Execute; override;
   public
@@ -135,7 +136,9 @@ begin
   end;
 end;
 
-procedure TWatchdog.Execute;
+{ Apart from Execute so that every COM reference, hidden compiler temporaries
+  included, is released before CoUninitialize. }
+procedure TWatchdog.WatchLoop;
 var
   Probe: TProcessProbe;
   Procs: TArray<TProcessSample>;
@@ -148,10 +151,9 @@ var
   Unk: IUnknown;
   NetList: OleVariant;
   Tick, LastTick, LastDrives: UInt64;
-  ComReady, HasNet: Boolean;
+  HasNet: Boolean;
   i: Integer;
 begin
-  ComReady := Succeeded(CoInitializeEx(nil, COINIT_MULTITHREADED));
   Probe := TProcessProbe.Create;
   ProcRules := TProcessRules.Create;
   NetRules := TNetRules.Create;
@@ -219,13 +221,22 @@ begin
       FWake.WaitFor(CSampleMs);
     end;
   finally
-    NetList := Unassigned;
-    Unk := nil;
     Events.Free;
     DiskRules.Free;
     NetRules.Free;
     ProcRules.Free;
     Probe.Free;
+  end;
+end;
+
+procedure TWatchdog.Execute;
+var
+  ComReady: Boolean;
+begin
+  ComReady := Succeeded(CoInitializeEx(nil, COINIT_MULTITHREADED));
+  try
+    WatchLoop;
+  finally
     if ComReady then
       CoUninitialize;
   end;
