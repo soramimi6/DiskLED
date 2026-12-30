@@ -791,6 +791,86 @@ object OptionsForm: TOptionsForm
         end
       end
     end
+    object TsNotify: TTabSheet
+      Caption = 'Notices'
+      object CardWatch: TPanel
+        Left = 16
+        Top = 16
+        Width = 400
+        Height = 180
+        BevelOuter = bvNone
+        Color = clWhite
+        TabOrder = 0
+        object LblSecWatch: TLabel
+          Left = 20
+          Top = 12
+          Width = 100
+          Height = 15
+          Caption = 'Watchdog'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clWindowText
+          Font.Height = -13
+          Font.Name = 'Segoe UI'
+          Font.Style = [fsBold]
+          ParentFont = False
+        end
+        object ChkWatch: TCheckBox
+          Left = 20
+          Top = 40
+          Width = 360
+          Height = 21
+          Caption = 'Notify me of CPU, memory and network changes'
+          TabOrder = 0
+        end
+        object LblWatchCpu: TLabel
+          Left = 40
+          Top = 72
+          Width = 100
+          Height = 15
+          Caption = 'CPU threshold'
+        end
+        object CbWatchCpu: TComboBox
+          Left = 200
+          Top = 68
+          Width = 110
+          Height = 23
+          Style = csDropDownList
+          TabOrder = 1
+          Items.Strings = (
+            'Low'
+            'Medium'
+            'High')
+        end
+        object ChkDiskSpace: TCheckBox
+          Left = 20
+          Top = 110
+          Width = 360
+          Height = 21
+          Caption = 'Notify me of low disk space'
+          TabOrder = 2
+        end
+        object LblDiskPct: TLabel
+          Left = 40
+          Top = 142
+          Width = 100
+          Height = 15
+          Caption = 'Free space below'
+        end
+        object CbDiskPct: TComboBox
+          Left = 200
+          Top = 138
+          Width = 110
+          Height = 23
+          Style = csDropDownList
+          TabOrder = 3
+          Items.Strings = (
+            '5%'
+            '10%'
+            '15%'
+            '20%')
+        end
+      end
+    end
   end
   object PnlButtons: TPanel
     Left = 8

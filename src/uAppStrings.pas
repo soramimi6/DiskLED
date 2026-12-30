@@ -62,6 +62,27 @@ begin
   AddStr('menu.scale', '表示倍率', 'Display Scale');
   AddStr('menu.scale_auto', '自動', 'Auto');
   AddStr('opt.opacity', '不透明度', 'Opacity');
+  AddStr('opt.tab.notify', '通知', 'Notices');
+  AddStr('opt.group.watch', '見張り番', 'Watchdog');
+  AddStr('opt.watch_enable', 'CPU・メモリ・ネットワークの変化を通知する',
+    'Notify me of CPU, memory and network changes');
+  AddStr('opt.watch_cpu', 'CPU のしきい値', 'CPU threshold');
+  AddStr('opt.watch_low', '低（%d%%）', 'Low (%d%%)');
+  AddStr('opt.watch_medium', '中（%d%%）', 'Medium (%d%%)');
+  AddStr('opt.watch_high', '高（%d%%）', 'High (%d%%)');
+  AddStr('opt.watch_disk', 'ディスクの空き容量不足を通知する',
+    'Notify me of low disk space');
+  AddStr('opt.watch_disk_pct', '空き容量のしきい値', 'Free space below');
+  AddStr('watch.title', 'DiskLED の通知', 'DiskLED notice');
+  AddStr('watch.cpu', '%s の CPU 使用率が 30 秒間 %d%% 以上です',
+    '%s has used %d%% or more of the CPU for 30 seconds');
+  AddStr('watch.mem', '%s のメモリが 1 分間で %s 増えました',
+    '%s gained %s of memory within 1 minute');
+  AddStr('watch.net_up', 'インターネットに接続しました', 'Connected to the internet');
+  AddStr('watch.net_down', 'インターネット接続が切れました', 'Internet connection lost');
+  AddStr('watch.disk', '%0:s ドライブの空き容量が %1:d%% 未満です',
+    'Free space on drive %0:s is below %1:d%%');
+  AddStr('dash.watch_log', '通知の記録', 'Recent notices');
   AddStr('menu.exit', '終了', 'Exit');
   AddStr('menu.options', 'オプション', 'Options');
   AddStr('menu.reset_position', '位置をリセット', 'Reset Position');

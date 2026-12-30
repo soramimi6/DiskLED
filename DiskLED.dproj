@@ -153,6 +153,8 @@
         <DCCReference Include="src\uUpdateCheck.pas"/>
         <DCCReference Include="src\uHoverTip.pas"/>
         <DCCReference Include="src\uFullScreen.pas"/>
+        <DCCReference Include="src\uWatchRules.pas"/>
+        <DCCReference Include="src\uWatchdog.pas"/>
         <DCCReference Include="src\uOptionsForm.pas">
             <Form>OptionsForm</Form>
         </DCCReference>

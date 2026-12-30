@@ -136,6 +136,33 @@ type
     procedure CopyTop(out ATop: TProcessTop);
   end;
 
+  { One process instance, for the watchdog. }
+  TProcessSample = record
+    Name: string;
+    Pid: Cardinal;
+    { One fully busy core = about 100 (utility-scaled like the process page). }
+    CpuPct: Double;
+    MemBytes: Int64;
+  end;
+
+  { Per-process CPU, memory and PID, sampled by the caller's own thread. Uses
+    its own query, independent of TProcessCollector's. }
+  TProcessProbe = class
+  private
+    FQuery: THandle;
+    FCpu, FMem, FPid: THandle;
+    FTotalUtil, FTotalTime: THandle;
+    FBufCpu, FBufMem, FBufPid: TBytes;
+    FLegacy: Boolean;
+    function OpenSet(const ASet: string): Boolean;
+  public
+    destructor Destroy; override;
+    procedure Close;
+    { False on failure and on the first call after (re)opening, which only
+      primes the rate counter. }
+    function Sample(out ASamples: TArray<TProcessSample>): Boolean;
+  end;
+
   { Icons for the process page, keyed by image path and pixel size. UI thread
     only (shell calls). Owns every icon it returns. }
   TProcessIconCache = class
@@ -797,6 +824,111 @@ begin
     Exit;
   if (T.DoubleValue > 0.5) and (U.DoubleValue > 0) then
     Result := U.DoubleValue / T.DoubleValue;
+end;
+
+destructor TProcessProbe.Destroy;
+begin
+  Close;
+  inherited;
+end;
+
+procedure TProcessProbe.Close;
+begin
+  if FQuery <> 0 then
+    PdhCloseQuery(FQuery);
+  FQuery := 0;
+end;
+
+function TProcessProbe.OpenSet(const ASet: string): Boolean;
+begin
+  Close;
+  if PdhOpenQueryW(nil, 0, FQuery) <> 0 then
+  begin
+    FQuery := 0;
+    Exit(False);
+  end;
+  Result :=
+    (PdhAddEnglishCounterW(FQuery, PWideChar(ASet + CCounterNames[pcCpu]), 0, FCpu) = 0) and
+    (PdhAddEnglishCounterW(FQuery, PWideChar(ASet + CCounterNames[pcMem]), 0, FMem) = 0) and
+    { Process V2 carries the PID in the instance name and has no 'ID Process'. }
+    ((ASet <> CProcessLegacySet) or
+    (PdhAddEnglishCounterW(FQuery, PWideChar(ASet + 'ID Process'), 0, FPid) = 0));
+  if not Result then
+  begin
+    Close;
+    Exit;
+  end;
+  if (PdhAddEnglishCounterW(FQuery, CTotalUtilPath, 0, FTotalUtil) <> 0) or
+    (PdhAddEnglishCounterW(FQuery, CTotalTimePath, 0, FTotalTime) <> 0) then
+  begin
+    FTotalUtil := 0;
+    FTotalTime := 0;
+  end;
+end;
+
+function TProcessProbe.Sample(out ASamples: TArray<TProcessSample>): Boolean;
+var
+  Cpu, Mem, Pid, C, M, P: PPdhFmtCounterValueItemW;
+  CpuCount, MemCount, PidCount: DWORD;
+  Name: string;
+  NamePid: Cardinal;
+  Scale: Double;
+  i, N: Integer;
+begin
+  Result := False;
+  ASamples := nil;
+  if FQuery = 0 then
+  begin
+    FLegacy := False;
+    if not OpenSet(CProcessV2Set) then
+    begin
+      if not OpenSet(CProcessLegacySet) then
+        Exit;
+      FLegacy := True;
+    end;
+    PdhCollectQueryData(FQuery);
+    Exit;
+  end;
+  if (PdhCollectQueryData(FQuery) <> 0) or
+    not FetchArray(FCpu, PDH_FMT_DOUBLE or PDH_FMT_NOCAP100, FBufCpu, Cpu, CpuCount) or
+    not FetchArray(FMem, PDH_FMT_LARGE, FBufMem, Mem, MemCount) or
+    (FLegacy and not FetchArray(FPid, PDH_FMT_LARGE, FBufPid, Pid, PidCount)) then
+  begin
+    Close;
+    Exit;
+  end;
+  { The three arrays come from one collect of one object, so they list the
+    instances in the same order; legacy names repeat, so match by position
+    and check the name. }
+  Scale := CpuUtilityScale(FTotalUtil, FTotalTime);
+  SetLength(ASamples, MemCount);
+  N := 0;
+  for i := 0 to Integer(MemCount) - 1 do
+  begin
+    if (i >= Integer(CpuCount)) or (FLegacy and (i >= Integer(PidCount))) then
+      Break;
+    C := ItemAt(Cpu, i);
+    M := ItemAt(Mem, i);
+    if not ItemValid(M) or not SplitInstance(M.szName, FLegacy, Name, NamePid) then
+      Continue;
+    if FLegacy then
+    begin
+      P := ItemAt(Pid, i);
+      if not ItemValid(P) or (P.szName = nil) or
+        (string(P.szName) <> string(M.szName)) then
+        Continue;
+      NamePid := Cardinal(P.FmtValue.LargeValue);
+    end;
+    ASamples[N].Name := Name;
+    ASamples[N].Pid := NamePid;
+    ASamples[N].MemBytes := M.FmtValue.LargeValue;
+    ASamples[N].CpuPct := 0;
+    if ItemValid(C) and (string(C.szName) = string(M.szName)) then
+      ASamples[N].CpuPct := C.FmtValue.DoubleValue * Scale;
+    Inc(N);
+  end;
+  SetLength(ASamples, N);
+  Result := True;
 end;
 
 function TProcessCollector.SamplePdh(out ATop: TProcessTop): Boolean;
