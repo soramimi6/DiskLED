@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | 1 | 全画面アプリ使用中はガジェットを非表示にし、マウス接近で再表示する | 完了 | 高（実装済み） | 中（判定の除外条件と実機確認が中心） | 2〜3日 |
 | 2 | ガジェットウィンドウの不透明度の指定（100%〜10%、10% 刻み） | 完了 | 高（実装済み） | 低 | 0.5日 |
-| 3 | 見張り番（CPU・メモリの急増、ネットワークの接続・切断、ディスクの空き容量不足を Windows の通知で知らせる） | 未着手 | 高（通知・急増検知・接続状態の取得は実機確認済み。切断の検知と常時監視の負荷は未確認） | 中（常時監視の負荷と通知条件の調整が中心） | 3〜5日 |
+| 3 | 見張り番（CPU・メモリの急増、ネットワークの接続・切断、ディスクの空き容量不足を Windows の通知で知らせる） | 完了 | 高（実装済み） | 中（常時監視の負荷と通知条件の調整が中心） | 3〜5日 |
 | 4 | PDH の型・API 宣言を共通ユニットにまとめる（収集ユニット 6 本の重複解消） | 未着手 | 高 | 低（宣言の移動のみ。動作は変えない） | 0.5日 |
 | 5 | CPU 使用率のフレームごとの取得を軽くする（PDH を毎フレーム集めない） | 未着手 | 高 | 低〜中（値の見え方をタスクマネージャーと照合し直す） | 0.5〜1日 |
 | 6 | 縦型スキン「積層ミキサー」の追加 | 未着手 | 高（既存の定義形式で作れる見込み。試作は未実施） | 低（画像と定義の作成。本体改修なし） | 1日 |
@@ -24,11 +24,11 @@
 
 ### 仕様
 
-- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする（[uOptionsForm.dfm:122](../src/uOptionsForm.dfm#L122)）。設定キーは `[General] HideOnFullScreen`（[uSettings.pas:451](../src/uSettings.pas#L451)）。
-- 対象はガジェットがあるモニターの全画面だけ。約 1 秒ごとに判定する（[uMainForm.pas:1028](../src/uMainForm.pas#L1028)）。
+- 既定は OFF。オプション画面の「全般」タブ「ウィンドウ」カードで有効にする（[uOptionsForm.dfm:122](../src/uOptionsForm.dfm#L122)）。設定キーは `[General] HideOnFullScreen`（[uSettings.pas:471](../src/uSettings.pas#L471)）。
+- 対象はガジェットがあるモニターの全画面だけ。約 1 秒ごとに判定する（[uMainForm.pas:1046](../src/uMainForm.pas#L1046)）。
 - 判定は Z 順で最初の対象ウィンドウがモニター全体を覆うかで行う。覆わないウィンドウは、最前面でなくタイトルバーか大きさ変更の枠を持つものだけを判定に使う（[uFullScreen.pas:59](../src/uFullScreen.pas#L59)）。排他的フルスクリーンとプレゼンテーションモードは `SHQueryUserNotificationState` で補う（[uFullScreen.pas:100](../src/uFullScreen.pas#L100)）。
-- 全画面になると短いフェードの後に非表示にする。カーソルがガジェットの周囲 32 DIP に入るとフォーカスを奪わずに最前面で表示し、離れて 1 秒で再び隠す。カーソルが非表示の間は表示しない（[uMainForm.pas:1075](../src/uMainForm.pas#L1075)）。
-- ドラッグ中、メニュー表示中、オプション画面を開いている間は隠さない。トレイアイコンのダブルクリックや二重起動で呼んだ場合は 5 秒間表示する（[uMainForm.pas:656](../src/uMainForm.pas#L656)）。
+- 全画面になると短いフェードの後に非表示にする。カーソルがガジェットの周囲 32 DIP に入るとフォーカスを奪わずに最前面で表示し、離れて 1 秒で再び隠す。カーソルが非表示の間は表示しない（[uMainForm.pas:1093](../src/uMainForm.pas#L1093)）。
+- ドラッグ中、メニュー表示中、オプション画面を開いている間は隠さない。トレイアイコンのダブルクリックや二重起動で呼んだ場合は 5 秒間表示する（[uMainForm.pas:669](../src/uMainForm.pas#L669)）。
 
 ### 実機で未確認
 
@@ -40,62 +40,38 @@
 
 - 既定は 100%。オプション画面の「表示」タブ、表示倍率カードの「不透明度」プルダウンで 100%〜10% を 10% 刻みで選ぶ（[uOptionsForm.dfm:372](../src/uOptionsForm.dfm#L372)）。
 - 対象はガジェットウィンドウだけ。トレイアイコン、ダッシュボード、オプション画面、結果窓、ホバーチップは変えない。
-- 設定キーは `[General] Opacity`（[uSettings.pas:458](../src/uSettings.pas#L458)）。読み込み時に 10〜100 の 10 刻みに丸める。
-- 100% のときは `AlphaBlend` を使わない（[uMainForm.pas:1158](../src/uMainForm.pas#L1158)）。全画面中の非表示と再表示もこの不透明度で行う。
+- 設定キーは `[General] Opacity`（[uSettings.pas:478](../src/uSettings.pas#L478)）。読み込み時に 10〜100 の 10 刻みに丸める。
+- 100% のときは `AlphaBlend` を使わない（[uMainForm.pas:1179](../src/uMainForm.pas#L1179)）。全画面中の非表示と再表示もこの不透明度で行う。
 
 ## 3. 見張り番（状況の通知）
 
-### 決定事項
+### 仕様
 
-- 既定は OFF。オプション画面で有効にする。
-- 通知は次の 3 種類。
-  - CPU: 1 つのアプリ（同名プロセスの合算）が、しきい値以上を 30 秒続けた。しきい値は低・中・高から選ぶ。
-  - メモリ: 1 つのアプリが 1 分で 1 GB 以上増えた。
-  - ネットワーク: 接続・切断の状態が 5 秒以上続いた。
-- 同じ内容の通知は 10 分間出さない。
-- ディスクの空き容量不足の通知は、独自のスイッチ（既定 OFF）を持つ。
-  - 文面は「C ドライブの空き容量が 10% 未満です」の形。
-  - しきい値はドライブ容量に対する空きの % で、全ドライブ共通。5／10／15／20% から選び、既定は 10%。
-  - 通知するのは、DiskLED 起動時にしきい値を下回っている場合と、動作中にしきい値を割った時だけ。下回ったままでは繰り返さない。
-  - 対象は固定ドライブすべて。ドライブごとの ON/OFF は持たない。
-- 通知をクリックすると、CPU・メモリはダッシュボードの「プロセス」ページを開く。直近 20 件の通知の記録を同ページに表示する（メモリ上のみ。保存しない）。
+- 既定は OFF。オプション画面の「通知」タブ（[uOptionsForm.dfm:794](../src/uOptionsForm.dfm#L794)）で、CPU・メモリ・ネットワークの通知と、ディスクの空き容量不足の通知を別々に有効にする。
+- 設定は `[Watch]` の `Enabled`／`CpuLevel`／`DiskSpace`／`DiskSpacePct`（[uSettings.pas:479](../src/uSettings.pas#L479)）。
+- CPU: 1 つのアプリ（同名プロセスの合算）が、PC 全体に対してしきい値以上を 30 秒続けた。しきい値は低 10%・中 20%（既定）・高 40%（[uWatchRules.pas:15](../src/uWatchRules.pas#L15)）。
+- メモリ: 1 つのアプリが 1 分で 1 GB 以上増えた。増加はプロセスごとに数える（[uWatchRules.pas:147](../src/uWatchRules.pas#L147)）。
+- ネットワーク: インターネット接続の有無が 5 秒以上変わった（[uWatchdog.pas:201](../src/uWatchdog.pas#L201)）。
+- ディスク: 固定ドライブ（`subst` を除く）の空きが 5／10（既定）／15／20% 未満。起動時と下回った時に 1 回だけ通知し、しきい値＋1% まで回復すると再び対象になる。同時に下回ったドライブは 1 件にまとめる（[uWatchdog.pas:113](../src/uWatchdog.pas#L113)）。
+- CPU・メモリ・ネットワークの同じ内容の通知は 10 分間出さない。
+- 監視は有効な時だけ動くスレッドで、5 秒間隔（空き容量は 60 秒間隔）。20 秒を超える空き（スリープなど）の後は継続時間を数え直す（[uWatchdog.pas:57](../src/uWatchdog.pas#L57)）。
+- 通知はトレイアイコンの通知で出す（[uMainForm.pas:2027](../src/uMainForm.pas#L2027)）。CPU・メモリはクリックでダッシュボードの「プロセス」ページを開く（[uMainForm.pas:2113](../src/uMainForm.pas#L2113)）。
+- 直近 20 件を「プロセス」ページ下部に表示する（最新 3 件。マウスを重ねると全件。保存しない）（[uDashboardForm.pas:1490](../src/dashboard/uDashboardForm.pas#L1490)）。
 
-### 現状（実ソース確認済み）
+### 実機で未確認
 
-- 通知は更新のお知らせで使っている `TTrayIcon.ShowBalloonHint`（[uMainForm.pas:2027](../src/uMainForm.pas#L2027)）を流用できる。表示中のトレイアイコンを選ぶ必要がある。クリック処理 `TrayBalloonClick` は更新ページ固定（[uMainForm.pas:2048](../src/uMainForm.pas#L2048)）なので、通知の種類で分ける。
-- `TProcessCollector` はプロセスページ表示中だけ動き（[uProcessCollector.pas:669](../src/metrics/uProcessCollector.pas#L669) `SetActive`）、ダッシュボードが所有する。常時監視には、MainForm 側が持つ監視用の収集が要る。
-- ネットワーク接続状態の監視は無い。
-
-### 検証結果（実機: Windows 10 Home 19045・4 論理コア・非昇格）
-
-- `NotifyIcon` の通知は表示イベント（`BalloonTipShown`）が返る。
-- テスト用プロセスの CPU（約 24%＝1 コア分）とメモリ（約 66 MB→664 MB）の増加を 2 秒間隔で捉えた。
-- Network List Manager（`INetworkListManager`）で接続中・インターネット到達可を取得できる。
-- PDH `\Process V2(*)` はこの OS に無い（`PDH_CSTATUS_NO_OBJECT`）。`\Process(*)` の `% Processor Time`・`Working Set - Private`・`ID Process` は追加・収集できる。
-
-### 方針
-
-- 空き容量は約 1 分ごとに `GetDiskFreeSpaceEx` で読む。対象は `GetDriveType` が `DRIVE_FIXED` のドライブで、`subst` で作ったドライブは除く。しきい値の前後で通知が繰り返さないよう、しきい値＋1% まで回復してから再び通知の対象にする。
-- 監視は 5〜10 秒間隔のワーカースレッドで、有効な時だけ動かす。収集処理は `uProcessCollector` のものを共用する。
-- 接続状態は `IsConnectedToInternet` を監視スレッドで読む。
-- 判定（しきい値・継続時間・再通知の抑止）は収集と分けたユニットに置く。
-- プロセス名の取得失敗やプロセスの終了・再起動を、急増と誤判定しない。
-
-### 実機で見ること
-
-- Wi-Fi／LAN の切断・再接続、スリープ復帰で、通知が 1 回ずつ出ること。
-- 空き容量の通知が、起動時と下回った時に 1 回ずつ出ること。複数ドライブが同時に下回る場合に通知が失われないこと。
-- 常時監視を ON にした時の DiskLED 自身の CPU 使用率とメモリ。
-- 通常の利用（ブラウザ、インストーラー、ビルド、ウイルススキャン）で、通知が出すぎないこと。
-- 全画面中の通知の扱い（Windows が抑止する場合がある）と、トレイ LED のみ表示・ドライブ別 LED 表示でも通知が出ること。
-- Store 版でも通知が出ること。
+- 空き容量の通知（しきい値を下回るドライブが無い環境で確認した）。
+- スリープ復帰、全画面中の通知、Store 版。
+- 常時監視中の DiskLED 自身の CPU 使用率とメモリ。
+- 通常の利用で通知が出すぎないか。
+- `\Process V2` が無い Windows 10。
 
 ## 4. PDH の型・API 宣言を共通ユニットにまとめる
 
 ### 現状（実ソース確認済み）
 
-- `TPdhFmtCounterValue` 型と `PdhOpenQueryW`／`PdhAddEnglishCounterW`／`PdhCollectQueryData`／`PdhGetFormattedCounterValue` などの外部関数宣言が、収集ユニットごとに同じ内容で書かれている: [uCpuCollector.pas:110](../src/metrics/uCpuCollector.pas#L110)、[uDiskCollector.pas:107](../src/metrics/uDiskCollector.pas#L107)、[uGpuCollector.pas:94](../src/metrics/uGpuCollector.pas#L94)、[uDriveCollector.pas:62](../src/metrics/uDriveCollector.pas#L62)、[uMemCollector.pas:97](../src/metrics/uMemCollector.pas#L97)、[uProcessCollector.pas:220](../src/metrics/uProcessCollector.pas#L220)。
-- 定数 `PDH_FMT_NOCAP100` も 2 か所で定義している（[uCpuCollector.pas:82](../src/metrics/uCpuCollector.pas#L82)、[uProcessCollector.pas:167](../src/metrics/uProcessCollector.pas#L167)）。
+- `TPdhFmtCounterValue` 型と `PdhOpenQueryW`／`PdhAddEnglishCounterW`／`PdhCollectQueryData`／`PdhGetFormattedCounterValue` などの外部関数宣言が、収集ユニットごとに同じ内容で書かれている: [uCpuCollector.pas:110](../src/metrics/uCpuCollector.pas#L110)、[uDiskCollector.pas:107](../src/metrics/uDiskCollector.pas#L107)、[uGpuCollector.pas:94](../src/metrics/uGpuCollector.pas#L94)、[uDriveCollector.pas:62](../src/metrics/uDriveCollector.pas#L62)、[uMemCollector.pas:97](../src/metrics/uMemCollector.pas#L97)、[uProcessCollector.pas:246](../src/metrics/uProcessCollector.pas#L246)。
+- 定数 `PDH_FMT_NOCAP100` も 2 か所で定義している（[uCpuCollector.pas:82](../src/metrics/uCpuCollector.pas#L82)、[uProcessCollector.pas:194](../src/metrics/uProcessCollector.pas#L194)）。
 
 ### 方針
 
@@ -112,7 +88,7 @@
 
 - メーター用の CPU 使用率は、毎フレーム PDH `\Processor Information(_Total)\% Processor Utility` を集めて読んでいる（[uCpuCollector.pas:329](../src/metrics/uCpuCollector.pas#L329)）。インスタンスは `_Total` だけだが、PDH はオブジェクト全体（コアごとの全インスタンス）を計算するため、コア数が多いほど 1 回の処理が重くなる。UI スレッドのタイマーで動く。
 - 1 秒ごとの数値用には別のクエリで同じカウンタを集めており（[uCpuCollector.pas:389](../src/metrics/uCpuCollector.pas#L389)）、稼働時間（`GetSystemTimes`）も 1 秒ごとに取っている（[uCpuCollector.pas:371](../src/metrics/uCpuCollector.pas#L371)）。
-- プロセスページの収集も同じオブジェクトを別に集めている（[uProcessCollector.pas:185](../src/metrics/uProcessCollector.pas#L185)）。
+- プロセスページの収集も同じオブジェクトを別に集めている（[uProcessCollector.pas:212](../src/metrics/uProcessCollector.pas#L212)）。
 
 ### 方針
 
@@ -166,7 +142,7 @@
 ### 現状（実ソース確認済み）
 
 - レンズの明るさは、`Cpu`・`Mem`・`DiskIoMeter`・`NetIoMeter` のコマ画像で表せる。`Ping` は 4 コマ（応答の段階）。数値表示は `Cpu`・`Mem`・`Swap` のみ、グラフは `[GraphFull]`（`assets/LAYOUT.md`）。
-- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1203-1204](../src/uMainForm.pas#L1203)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
+- ウィンドウの透過はカラーキー方式（[uMainForm.pas:1222-1223](../src/uMainForm.pas#L1222)）。半透明の縁取りや、窓の外へにじむ発光はそのまま描けない。
 
 ### 方針
 
